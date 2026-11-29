@@ -36,11 +36,18 @@ continues to report active demand with `demand_active: true` and
 starts the collector when demand is already active. New demand observed while
 already in AUTO waits for the configured service start delay. `CollectorAutomation`
 aggregates demand by Device UID and Unit Identifier, and the firmware processes
-the service timers approximately every 50 ms. The machine-demand events and
-their producer are not yet integrated into this firmware: connecting their
-started and stopped events to `demand_started()` and `demand_stopped()` is
-required before physical machines can trigger automatic operation. In AUTO,
-the collector keeps running for the configured
+the service timers approximately every 50 ms.
+
+Automatic control based on machine demand is the scope of issue #33. The
+timer-focused PR #154 implements #30 and #31 and explicitly does not complete
+issue #33. The bridge work in PR #167 is preparatory: machine-demand events
+are not yet connected to `CollectorAutomation`. Once the started/stopped event
+types and producer from #28 and #29 are available on the collector integration
+branch, the remaining #33 integration is to subscribe to both event types,
+forward each event's Device UID and Unit Identifier to `demand_started()` or
+`demand_stopped()`, and connect the production sampling path to the event
+producer. Until that is wired, physical machine demand does not trigger
+automatic collector operation. In AUTO, the collector keeps running for the configured
 run-on period after the last demand ends; new demand cancels the pending stop.
 For the relay-backed Collector Unit, these states describe the commanded
 relay/output state. `running` means the relay has been commanded on; it does
