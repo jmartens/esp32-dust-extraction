@@ -23,6 +23,7 @@ button{flex:1;padding:1rem;font-size:1.1rem;border-radius:.5rem;border:1px solid
 <div class="actions">
 <button id="start" type="button">Start</button>
 <button id="stop" type="button">Stop</button>
+<button id="reset" type="button">Reset fault</button>
 </div>
 <p id="message" role="status"></p>
 <script>
@@ -51,6 +52,7 @@ function show(collector) {
 
 $("start").addEventListener("click", () => call(api + "/start", "POST"));
 $("stop").addEventListener("click", () => call(api + "/stop", "POST"));
+$("reset").addEventListener("click", () => call(api + "/reset", "POST"));
 
 // Commands only request a change, so poll for the confirmed state.
 async function refresh() {

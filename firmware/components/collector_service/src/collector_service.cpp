@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "open_extraction/collector_commands/reset_collector.hpp"
 #include "open_extraction/collector_commands/start_collector.hpp"
 #include "open_extraction/collector_commands/stop_collector.hpp"
 #include "open_extraction/collector_events/collector_fault.hpp"
@@ -24,7 +25,9 @@ CollectorService::CollectorService(
       start_delay_(std::max(start_delay, std::chrono::milliseconds::zero())),
       run_on_(std::max(run_on, std::chrono::milliseconds::zero())) {}
 
-CollectorState CollectorService::state() const { return unit_.state(); }
+CollectorState CollectorService::state() const {
+  return fault_latched_ ? CollectorState::faulted : unit_.state();
+}
 
 collector_unit::CollectorMode CollectorService::mode() const { return mode_; }
 
@@ -39,23 +42,39 @@ bool CollectorService::demand_suppressed() const {
 }
 
 bool CollectorService::request_start() {
-  if (mode_ == collector_unit::CollectorMode::forced_off) {
+  if (fault_latched_ || mode_ == collector_unit::CollectorMode::forced_off) {
     return false;
   }
   if (unit_.state() != CollectorState::stopped) {
     return false;
   }
-  return dispatch_command<collector_commands::StartCollector>();
+  return dispatch_or_fault<collector_commands::StartCollector>(
+      "collector start command failed");
 }
 
 bool CollectorService::request_stop() {
-  if (mode_ == collector_unit::CollectorMode::forced_on) {
+  if (fault_latched_ || mode_ == collector_unit::CollectorMode::forced_on) {
     return false;
   }
   if (unit_.state() != CollectorState::running) {
     return false;
   }
-  return dispatch_command<collector_commands::StopCollector>();
+  return dispatch_or_fault<collector_commands::StopCollector>(
+      "collector stop command failed");
+}
+
+bool CollectorService::request_reset() {
+  if (!fault_latched_) {
+    return false;
+  }
+  if (!dispatch_command<collector_commands::ResetCollector>() ||
+      unit_.state() != CollectorState::stopped) {
+    return false;
+  }
+  fault_latched_ = false;
+  pending_demand_since_.reset();
+  run_on_since_.reset();
+  return reconcile(true);
 }
 
 bool CollectorService::request_mode(collector_unit::CollectorMode requested) {
@@ -63,6 +82,9 @@ bool CollectorService::request_mode(collector_unit::CollectorMode requested) {
   if (requested != CollectorMode::automatic &&
       requested != CollectorMode::forced_on &&
       requested != CollectorMode::forced_off) {
+    return false;
+  }
+  if (fault_latched_) {
     return false;
   }
 
@@ -106,6 +128,10 @@ bool CollectorService::process() { return reconcile(); }
 
 bool CollectorService::reconcile(bool automatic_start_immediate) {
   using collector_unit::CollectorMode;
+
+  if (fault_latched_) {
+    return false;
+  }
 
   if (mode_ != CollectorMode::automatic || demand_active_ ||
       unit_.state() != CollectorState::running) {
@@ -162,9 +188,24 @@ bool CollectorService::reconcile(bool automatic_start_immediate) {
 }
 
 void CollectorService::report_fault(std::string reason) {
+  if (fault_latched_) {
+    return;
+  }
+  fault_latched_ = true;
+  pending_demand_since_.reset();
+  run_on_since_.reset();
   const collector_events::CollectorFault fault(
       id_generator_.generate(), clock_(), device_uid_, std::move(reason));
   event_dispatcher_.publish(fault);
+}
+
+template <typename CommandT>
+bool CollectorService::dispatch_or_fault(const char *reason) {
+  if (dispatch_command<CommandT>()) {
+    return true;
+  }
+  report_fault(reason);
+  return false;
 }
 
 template <typename CommandT> bool CollectorService::dispatch_command() const {

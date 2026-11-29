@@ -103,3 +103,15 @@ TEST_CASE("rejected operations do not change the relay output",
   TEST_ASSERT_EQUAL_INT(2, relay.off_calls);
   TEST_ASSERT_EQUAL_INT(1, relay.on_calls);
 }
+
+TEST_CASE("explicit reset returns a running unit to stopped",
+          "[collector_unit]") {
+  FakeRelay relay;
+  RelayBackedCollectorUnit collector(relay);
+  TEST_ASSERT_TRUE(collector.start());
+  TEST_ASSERT_TRUE(collector.reset());
+  TEST_ASSERT_EQUAL(static_cast<int>(CollectorState::stopped),
+                    static_cast<int>(collector.state()));
+  TEST_ASSERT_EQUAL(static_cast<int>(RelayState::off),
+                    static_cast<int>(relay.state()));
+}

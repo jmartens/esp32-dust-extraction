@@ -23,6 +23,7 @@ public:
   int starts = 0;
   int stops = 0;
   int mode_requests = 0;
+  int resets = 0;
 
   CollectorState state() const override { return current; }
   CollectorMode mode() const override { return current_mode; }
@@ -35,6 +36,10 @@ public:
   }
   bool request_stop() override {
     ++stops;
+    return accept;
+  }
+  bool request_reset() override {
+    ++resets;
     return accept;
   }
   bool request_mode(CollectorMode requested) override {
@@ -100,6 +105,21 @@ TEST_CASE("POST stop requests a stop and returns 202", "[collector_api]") {
   TEST_ASSERT_EQUAL_INT(202, r.status);
   TEST_ASSERT_EQUAL_INT(1, control.stops);
   TEST_ASSERT_EQUAL_INT(0, control.starts);
+}
+
+TEST_CASE("fault reset requires POST and reports rejected resets",
+          "[collector_api]") {
+  FakeControl control;
+  const CollectorApi api(control);
+  TEST_ASSERT_EQUAL_INT(
+      405, api.handle(Method::get, "/api/v1/collector/reset").status);
+  TEST_ASSERT_EQUAL_INT(0, control.resets);
+  TEST_ASSERT_EQUAL_INT(
+      202, api.handle(Method::post, "/api/v1/collector/reset").status);
+  control.accept = false;
+  TEST_ASSERT_EQUAL_INT(
+      409, api.handle(Method::post, "/api/v1/collector/reset").status);
+  TEST_ASSERT_EQUAL_INT(2, control.resets);
 }
 
 TEST_CASE("a rejected request returns 409", "[collector_api]") {
