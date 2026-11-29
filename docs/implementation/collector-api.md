@@ -34,15 +34,23 @@ should poll `GET /api/v1/collector`.
 continues to report active demand with `demand_active: true` and
 `demand_suppressed: true`. `POST /api/v1/collector/mode/auto` immediately
 starts the collector when demand is already active. New demand observed while
-already in AUTO waits for the configured service start delay. Demand producers
-feed updates through `CollectorService::update_demand()`; call
-`CollectorService::process()` periodically to evaluate a pending start or
-the run-on stop. In AUTO, the collector keeps running for the configured
+already in AUTO waits for the configured service start delay. `CollectorAutomation`
+aggregates demand by Device UID and Unit Identifier, and the firmware processes
+the service timers approximately every 50 ms. The machine-demand events and
+their producer are not yet integrated into this firmware: connecting their
+started and stopped events to `demand_started()` and `demand_stopped()` is
+required before physical machines can trigger automatic operation. In AUTO,
+the collector keeps running for the configured
 run-on period after the last demand ends; new demand cancels the pending stop.
 For the relay-backed Collector Unit, these states describe the commanded
 relay/output state. `running` means the relay has been commanded on; it does
 not confirm that the motor is physically running because no motor-feedback
 sensor is present.
+
+Workshop validation remains outstanding: a human must verify the configured
+start delay, multiple machine demands, renewed demand during run-on, and the
+final output-off command after run-on. These checks do not prove motor state
+without independent feedback.
 
 ## Relay-backed Collector Unit
 
