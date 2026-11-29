@@ -7,9 +7,12 @@
 
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "sdkconfig.h"
 
 #include "open_extraction/collector_api/collector_api.hpp"
+#include "open_extraction/collector_automation/collector_automation.hpp"
 #include "open_extraction/collector_commands/start_collector.hpp"
 #include "open_extraction/collector_commands/stop_collector.hpp"
 #include "open_extraction/collector_service/collector_service.hpp"
@@ -27,6 +30,7 @@ using namespace open_extraction;
 using esp_relay_driver::RelayPolarity;
 
 constexpr const char *kTag = "app_main";
+constexpr TickType_t kAutomationPeriod = pdMS_TO_TICKS(50);
 
 constexpr RelayPolarity collector_relay_polarity() {
 #if defined(CONFIG_OPEN_EXTRACTION_COLLECTOR_RELAY_ACTIVE_LOW) &&              \
@@ -91,7 +95,24 @@ extern "C" void app_main(void) {
       std::chrono::milliseconds{
           CONFIG_OPEN_EXTRACTION_COLLECTOR_START_DELAY_MS},
       std::chrono::milliseconds{CONFIG_OPEN_EXTRACTION_COLLECTOR_RUN_ON_MS});
-  static collector_api::CollectorApi api(service);
+  static collector_automation::CollectorAutomation automation(service);
+  const BaseType_t task_created = xTaskCreate(
+      [](void *context) {
+        auto &control =
+            *static_cast<collector_automation::CollectorAutomation *>(context);
+        for (;;) {
+          if (!control.process()) {
+            ESP_LOGE(kTag, "collector automation command failed");
+          }
+          vTaskDelay(kAutomationPeriod > 0 ? kAutomationPeriod : 1);
+        }
+      },
+      "collector_auto", 4096, &automation, 5, nullptr);
+  if (task_created != pdPASS) {
+    ESP_LOGE(kTag, "failed to start collector automation task");
+    return;
+  }
+  static collector_api::CollectorApi api(automation);
   static http_server::HttpServer server(
       {.port = static_cast<std::uint16_t>(CONFIG_OPEN_EXTRACTION_HTTP_PORT)},
       http_routes::make_request_handler(api));
