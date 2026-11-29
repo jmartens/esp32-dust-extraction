@@ -18,6 +18,7 @@ should poll `GET /api/v1/collector`.
 | GET    | `/api/v1/collector`                    | 200     | Current collector state and mode  |
 | POST   | `/api/v1/collector/start`              | 202     | Request that the collector start  |
 | POST   | `/api/v1/collector/stop`               | 202     | Request that the collector stop   |
+| POST   | `/api/v1/collector/reset`              | 202     | Reset a latched collector fault    |
 | POST   | `/api/v1/collector/mode/auto`          | 202     | Select automatic operation        |
 | POST   | `/api/v1/collector/mode/forced-on`     | 202     | Force the collector output on     |
 | POST   | `/api/v1/collector/mode/forced-off`    | 202     | Force output off and suppress demand |
@@ -97,15 +98,21 @@ concrete `ICollectorControl` the API depends on. It:
   when the command was delivered, otherwise the API answers 409;
 - rejects a request without dispatching when the observed state does not allow
   it (start only from `stopped`, stop only from `running`);
-- reports `state()` from the `ICollectorUnit` and `device_uid()` from its
-  configured Device UID;
-- never changes state itself. Transitions happen only when the command
-  recipient handles the command and the resulting events are processed
+- reports the unit's output state unless a service-owned fault is latched,
+  and `device_uid()` from its configured Device UID;
+- changes the output only through commands handled by the unit
   ([ADR-0009](../adr/0009-separate-event-bus-and-command-bus.md)).
-- publishes an immutable `CollectorFault` Domain Event through the
-  `EventDispatcher` when `report_fault(reason)` is called. The event includes
-  its reason in JSON serialization; state handling remains with event
-  consumers.
+- latches a fault and publishes an immutable `CollectorFault` Domain Event
+  when a start or stop command cannot be delivered, or `report_fault(reason)`
+  is called. While latched it rejects manual and automatic commands without
+  retrying. `POST /api/v1/collector/reset` explicitly requests a reset;
+  the collector must return to the stopped output state before the service
+  clears the fault and reevaluates demand and the current mode.
+
+The reset may immediately command a start when demand or forced-on mode is
+active. Output state is not motor feedback; independent electrical and motor
+protection remains necessary. The current relay driver does not report GPIO
+errors as recoverable faults.
 
 Routing HTTP to `CollectorApi` and the startup wiring are described in
 [HTTP Server](http-server.md).
@@ -117,7 +124,8 @@ The page is a static file, `firmware/components/collector_page/web/index.html`
 source file at configure time, so it works on every target, including the
 Linux host tests. Edit the HTML file directly; do not edit generated sources.
 
-It shows the collector state and Device UID and offers Start and Stop actions.
+It shows the collector state and Device UID and offers Start, Stop and Reset
+fault actions.
 It uses only the endpoints above and polls `GET /api/v1/collector` every two
 seconds to show the reported output state. The page is served at `GET /` with
 `Response::content_type = "text/html"` by the `http_routes` component.

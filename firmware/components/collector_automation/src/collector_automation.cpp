@@ -67,6 +67,11 @@ bool CollectorAutomation::request_stop() {
   return service_.request_stop();
 }
 
+bool CollectorAutomation::request_reset() {
+  const std::lock_guard lock(mutex_);
+  return service_.request_reset();
+}
+
 bool CollectorAutomation::request_mode(collector_unit::CollectorMode mode) {
   const std::lock_guard lock(mutex_);
   return service_.request_mode(mode);

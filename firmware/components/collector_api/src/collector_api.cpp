@@ -7,6 +7,7 @@ namespace {
 constexpr std::string_view kCollectorPath{"/api/v1/collector"};
 constexpr std::string_view kStartPath{"/api/v1/collector/start"};
 constexpr std::string_view kStopPath{"/api/v1/collector/stop"};
+constexpr std::string_view kResetPath{"/api/v1/collector/reset"};
 constexpr std::string_view kAutoModePath{"/api/v1/collector/mode/auto"};
 constexpr std::string_view kForcedOnModePath{
     "/api/v1/collector/mode/forced-on"};
@@ -112,12 +113,14 @@ Response CollectorApi::handle(Method method, std::string_view path) const {
   }
 
   const bool is_start = path == kStartPath;
-  if (is_start || path == kStopPath) {
+  const bool is_reset = path == kResetPath;
+  if (is_start || path == kStopPath || is_reset) {
     if (method != Method::post) {
       return error(kMethodNotAllowed, "method not allowed");
     }
-    const bool accepted =
-        is_start ? control_.request_start() : control_.request_stop();
+    const bool accepted = is_start   ? control_.request_start()
+                          : is_reset ? control_.request_reset()
+                                     : control_.request_stop();
     if (!accepted) {
       return error(kConflict, "request not permitted in current state");
     }

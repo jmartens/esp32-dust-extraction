@@ -16,9 +16,8 @@ namespace open_extraction::collector_service {
 using Clock = std::function<event::Timestamp()>;
 
 // Concrete ICollectorControl. Start and stop are issued as commands through
-// the command dispatcher; the service never changes collector state itself.
-// State changes only happen when the recipient handles the command and the
-// resulting events are processed (ADR-0009, ADR-0011).
+// the command dispatcher. The service owns fault state; output changes are
+// performed by the command recipient (ADR-0009, ADR-0011).
 class CollectorService final : public collector_api::ICollectorControl {
 public:
   // All references must outlive the service.
@@ -41,6 +40,7 @@ public:
   // permit it (start from stopped, stop from running).
   [[nodiscard]] bool request_start() override;
   [[nodiscard]] bool request_stop() override;
+  [[nodiscard]] bool request_reset() override;
   [[nodiscard]] bool request_mode(collector_unit::CollectorMode mode) override;
 
   // Demand remains observable during an override. Call process() periodically
@@ -49,12 +49,13 @@ public:
   [[nodiscard]] bool update_demand(bool active);
   [[nodiscard]] bool process();
 
-  // Publishes a CollectorFault Domain Event. State handling remains the
-  // responsibility of the service that consumes the event.
+  // Latches a detected control-path fault and publishes it once.
   void report_fault(std::string reason);
 
 private:
   template <typename CommandT> [[nodiscard]] bool dispatch_command() const;
+  template <typename CommandT>
+  [[nodiscard]] bool dispatch_or_fault(const char *reason);
 
   command_dispatcher::CommandDispatcher &dispatcher_;
   event_dispatcher::EventDispatcher &event_dispatcher_;
@@ -67,6 +68,7 @@ private:
   collector_unit::CollectorMode mode_ =
       collector_unit::CollectorMode::automatic;
   bool demand_active_ = false;
+  bool fault_latched_ = false;
   std::optional<event::Timestamp> pending_demand_since_;
   // Set while AUTO output is running with no demand; cleared by new demand.
   std::optional<event::Timestamp> run_on_since_;

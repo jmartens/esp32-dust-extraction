@@ -28,6 +28,7 @@ public:
   // Return true when the request was accepted for processing.
   [[nodiscard]] virtual bool request_start() = 0;
   [[nodiscard]] virtual bool request_stop() = 0;
+  [[nodiscard]] virtual bool request_reset() = 0;
   [[nodiscard]] virtual bool
   request_mode(collector_unit::CollectorMode mode) = 0;
 };
