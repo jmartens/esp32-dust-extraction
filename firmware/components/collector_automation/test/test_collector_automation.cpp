@@ -7,6 +7,7 @@
 #include "unity.h"
 
 #include "open_extraction/collector_automation/collector_automation.hpp"
+#include "open_extraction/collector_commands/reset_collector.hpp"
 #include "open_extraction/collector_commands/start_collector.hpp"
 #include "open_extraction/collector_commands/stop_collector.hpp"
 
@@ -25,6 +26,10 @@ public:
     return true;
   }
   bool stop() override {
+    current = CollectorState::stopped;
+    return true;
+  }
+  bool reset() override {
     current = CollectorState::stopped;
     return true;
   }
@@ -60,6 +65,7 @@ struct Fixture {
   Ids ids;
   Timestamp now{std::chrono::milliseconds(0)};
   std::vector<std::string> commands;
+  bool fail_start = false;
   collector_service::CollectorService service{dispatcher,
                                               events,
                                               unit,
@@ -76,11 +82,15 @@ struct Fixture {
           commands.emplace_back(command.command_type());
           if (command.command_type() ==
               collector_commands::StartCollector::kCommandType) {
-            return unit.start();
+            return !fail_start && unit.start();
           }
           if (command.command_type() ==
               collector_commands::StopCollector::kCommandType) {
             return unit.stop();
+          }
+          if (command.command_type() ==
+              collector_commands::ResetCollector::kCommandType) {
+            return unit.reset();
           }
           return false;
         }));
@@ -162,4 +172,27 @@ TEST_CASE("ended demand cancels delayed start", "[collector_automation]") {
   f.now += std::chrono::milliseconds(1000);
   TEST_ASSERT_TRUE(f.control.process());
   TEST_ASSERT_EQUAL_UINT(0, f.commands.size());
+}
+
+TEST_CASE("automation latches failure until reset and reevaluates demand",
+          "[collector_automation]") {
+  Fixture f;
+  f.fail_start = true;
+  TEST_ASSERT_TRUE(f.control.demand_started(f.machine1, "saw"));
+  f.now += std::chrono::milliseconds(1000);
+  TEST_ASSERT_FALSE(f.control.process());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::faulted),
+                        static_cast<int>(f.control.state()));
+  TEST_ASSERT_EQUAL_UINT(1, f.commands.size());
+  f.fail_start = false;
+  for (int i = 0; i < 5; ++i) {
+    TEST_ASSERT_FALSE(f.control.process());
+  }
+  TEST_ASSERT_EQUAL_UINT(1, f.commands.size());
+  TEST_ASSERT_TRUE(f.control.request_reset());
+  TEST_ASSERT_EQUAL_UINT(3, f.commands.size());
+  TEST_ASSERT_EQUAL_STRING("collector.reset", f.commands[1].c_str());
+  TEST_ASSERT_EQUAL_STRING("collector.start", f.commands[2].c_str());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::running),
+                        static_cast<int>(f.control.state()));
 }

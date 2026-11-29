@@ -7,13 +7,17 @@
 
 #include "unity.h"
 
+#include "open_extraction/collector_commands/reset_collector.hpp"
 #include "open_extraction/collector_commands/start_collector.hpp"
 #include "open_extraction/collector_commands/stop_collector.hpp"
 #include "open_extraction/collector_events/collector_fault.hpp"
 #include "open_extraction/collector_service/collector_service.hpp"
+#include "open_extraction/collector_unit/relay_backed_collector_unit.hpp"
+#include "relay/relay_driver.hpp"
 
 namespace {
 
+using open_extraction::collector_commands::ResetCollector;
 using open_extraction::collector_commands::StartCollector;
 using open_extraction::collector_commands::StopCollector;
 using open_extraction::collector_events::CollectorFault;
@@ -50,6 +54,7 @@ public:
     ++stops;
     return true;
   }
+  bool reset() override { return true; }
   CollectorState state() const override { return current; }
   CollectorDiagnostics diagnostics() const override { return {}; }
   std::span<const CollectorCapability> capabilities() const override {
@@ -85,6 +90,10 @@ struct Fixture {
           received_types.emplace_back(command.command_type());
           received_targets.emplace_back(command.target());
           received_ids.emplace_back(command.command_id());
+          if (deliver &&
+              command.command_type() == ResetCollector::kCommandType) {
+            unit.current = CollectorState::stopped;
+          }
           return deliver;
         }));
     const auto fault_type =
@@ -203,18 +212,131 @@ TEST_CASE("report_fault publishes an immutable fault event with its reason",
   Fixture f;
   CollectorService service = f.service();
 
-  service.report_fault("motor overload");
+  service.report_fault("relay control failed");
 
   TEST_ASSERT_EQUAL_UINT(1, f.received_fault_reasons.size());
-  TEST_ASSERT_EQUAL_STRING("motor overload",
+  TEST_ASSERT_EQUAL_STRING("relay control failed",
                            f.received_fault_reasons[0].c_str());
   TEST_ASSERT_EQUAL_STRING(std::string(kEventId).c_str(),
                            f.received_fault_ids[0].c_str());
   TEST_ASSERT_EQUAL_STRING(std::string(kUid).c_str(),
                            f.received_fault_devices[0].c_str());
-  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::stopped),
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::faulted),
                         static_cast<int>(service.state()));
   TEST_ASSERT_EQUAL_UINT(0, f.received_types.size());
+}
+
+TEST_CASE("failed automatic start latches and does not retry until reset",
+          "[collector_service]") {
+  Fixture f;
+  f.deliver = false;
+  CollectorService service = f.service();
+
+  TEST_ASSERT_FALSE(service.update_demand(true));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::faulted),
+                        static_cast<int>(service.state()));
+  TEST_ASSERT_EQUAL_UINT(1, f.received_types.size());
+  TEST_ASSERT_EQUAL_UINT(1, f.received_fault_reasons.size());
+  TEST_ASSERT_EQUAL_STRING("collector start command failed",
+                           f.received_fault_reasons[0].c_str());
+
+  f.deliver = true;
+  TEST_ASSERT_FALSE(service.process());
+  TEST_ASSERT_FALSE(service.request_start());
+  TEST_ASSERT_FALSE(service.request_stop());
+  TEST_ASSERT_FALSE(service.request_mode(CollectorMode::forced_on));
+  TEST_ASSERT_FALSE(service.update_demand(true));
+  service.report_fault("another fault");
+  TEST_ASSERT_EQUAL_UINT(1, f.received_types.size());
+  TEST_ASSERT_EQUAL_UINT(1, f.received_fault_reasons.size());
+
+  TEST_ASSERT_TRUE(service.request_reset());
+  TEST_ASSERT_EQUAL_STRING(std::string(ResetCollector::kCommandType).c_str(),
+                           f.received_types[1].c_str());
+  TEST_ASSERT_EQUAL_STRING(std::string(StartCollector::kCommandType).c_str(),
+                           f.received_types[2].c_str());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::stopped),
+                        static_cast<int>(service.state()));
+}
+
+TEST_CASE(
+    "failed stop stays latched when reset fails and retries only on reset",
+    "[collector_service]") {
+  Fixture f;
+  f.unit.current = CollectorState::running;
+  CollectorService service = f.service();
+  f.deliver = false;
+
+  TEST_ASSERT_FALSE(service.process());
+  TEST_ASSERT_EQUAL_STRING("collector stop command failed",
+                           f.received_fault_reasons[0].c_str());
+  TEST_ASSERT_FALSE(service.process());
+  TEST_ASSERT_FALSE(service.request_reset());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::faulted),
+                        static_cast<int>(service.state()));
+  TEST_ASSERT_EQUAL_UINT(2, f.received_types.size());
+
+  f.deliver = true;
+  TEST_ASSERT_TRUE(service.request_reset());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::stopped),
+                        static_cast<int>(service.state()));
+  TEST_ASSERT_EQUAL_UINT(3, f.received_types.size());
+  TEST_ASSERT_FALSE(service.request_reset());
+}
+
+TEST_CASE("reset reevaluates forced off without restarting active demand",
+          "[collector_service]") {
+  Fixture f;
+  CollectorService service = f.service();
+  TEST_ASSERT_TRUE(service.request_mode(CollectorMode::forced_off));
+  TEST_ASSERT_TRUE(service.update_demand(true));
+  service.report_fault("control path unavailable");
+
+  TEST_ASSERT_TRUE(service.request_reset());
+  TEST_ASSERT_TRUE(service.demand_suppressed());
+  TEST_ASSERT_EQUAL_UINT(1, f.received_types.size());
+  TEST_ASSERT_EQUAL_STRING(std::string(ResetCollector::kCommandType).c_str(),
+                           f.received_types[0].c_str());
+}
+
+TEST_CASE("reset stops a relay after a failed command with an uncertain result",
+          "[collector_service]") {
+  class Relay final : public open_extraction::relay::RelayDriver {
+  public:
+    void on() override { current = open_extraction::relay::RelayState::on; }
+    void off() override { current = open_extraction::relay::RelayState::off; }
+    open_extraction::relay::RelayState state() const override {
+      return current;
+    }
+    open_extraction::relay::RelayState current =
+        open_extraction::relay::RelayState::off;
+  } relay;
+  open_extraction::collector_unit::RelayBackedCollectorUnit unit(relay);
+  CommandDispatcher dispatcher;
+  EventDispatcher events;
+  FixedIdGenerator ids;
+  const auto uid = DeviceUid::from_string(std::string(kUid)).value();
+  TEST_ASSERT_TRUE(
+      dispatcher.register_recipient(uid, [&unit](const Command &command) {
+        if (command.command_type() == StartCollector::kCommandType) {
+          (void)unit.start();
+          return false;
+        }
+        if (command.command_type() == ResetCollector::kCommandType) {
+          return unit.reset();
+        }
+        return false;
+      }));
+  CollectorService service(dispatcher, events, unit, uid, ids,
+                           [] { return kNow; });
+  TEST_ASSERT_FALSE(service.request_start());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::faulted),
+                        static_cast<int>(service.state()));
+  TEST_ASSERT_TRUE(relay.is_on());
+  TEST_ASSERT_TRUE(service.request_reset());
+  TEST_ASSERT_TRUE(relay.is_off());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(CollectorState::stopped),
+                        static_cast<int>(service.state()));
 }
 
 TEST_CASE("forced on starts the collector without machine demand",

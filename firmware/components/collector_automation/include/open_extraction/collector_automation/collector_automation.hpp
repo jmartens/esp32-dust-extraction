@@ -28,6 +28,7 @@ public:
   [[nodiscard]] bool demand_suppressed() const override;
   [[nodiscard]] bool request_start() override;
   [[nodiscard]] bool request_stop() override;
+  [[nodiscard]] bool request_reset() override;
   [[nodiscard]] bool request_mode(collector_unit::CollectorMode mode) override;
 
 private:
