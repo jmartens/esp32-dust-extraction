@@ -7,6 +7,7 @@ endif()
 
 set(COMPONENTS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../..")
 set(IDF_COMPONENTS "$ENV{IDF_PATH}/components")
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
 enable_testing()
 foreach(variant esp32c6 esp32c6_ndebug esp32 esp32_ndebug)
@@ -38,3 +39,28 @@ foreach(variant esp32c6 esp32c6_ndebug esp32 esp32_ndebug)
     )
     add_test(NAME ${test_name} COMMAND ${test_name})
 endforeach()
+
+foreach(target esp32 esp32c6)
+    foreach(scenario defaults override)
+        set(test_dir "${CMAKE_CURRENT_BINARY_DIR}/kconfig_${target}")
+        string(APPEND test_dir "_${scenario}")
+        add_test(NAME relay_kconfig_${target}_${scenario}
+            COMMAND "${CMAKE_COMMAND}"
+                "-DIDF_PYTHON=${Python3_EXECUTABLE}"
+                "-DRELAY_KCONFIG=${COMPONENTS_DIR}/../main/Kconfig.projbuild"
+                "-DTEST_DIR=${test_dir}"
+                "-DCHIP_TARGET=${target}"
+                "-DSCENARIO=${scenario}"
+                -P "${CMAKE_CURRENT_LIST_DIR}/test_relay_kconfig.cmake"
+        )
+    endforeach()
+endforeach()
+add_test(NAME relay_kconfig_esp32c6_legacy_gpio26
+    COMMAND "${CMAKE_COMMAND}"
+        "-DIDF_PYTHON=${Python3_EXECUTABLE}"
+        "-DRELAY_KCONFIG=${COMPONENTS_DIR}/../main/Kconfig.projbuild"
+        "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/kconfig_esp32c6_legacy"
+        "-DCHIP_TARGET=esp32c6"
+        "-DSCENARIO=legacy"
+        -P "${CMAKE_CURRENT_LIST_DIR}/test_relay_kconfig.cmake"
+)

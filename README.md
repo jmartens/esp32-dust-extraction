@@ -67,12 +67,17 @@ make test
 ```
 See [docs/implementation/build-system.md](docs/implementation/build-system.md).
 
-**ESP32-C6:** Do not use the default collector relay GPIO 26 on this target;
-GPIO24–30 are reserved for SPI flash. The relay driver rejects this entire range
-with an explicit error and aborts before setting a GPIO level or enabling output.
-It does not choose a replacement pin; the ESP32 default remains GPIO26.
-Select and verify a board-appropriate relay pin and polarity before running the
-firmware. The current sensing hardware
+**ESP32-C6:** The collector relay defaults to GPIO23 (an SDIO alternate-function
+pin); do not use that pin simultaneously for SDIO. Original ESP32 keeps GPIO26.
+Polarity remains active high by default on both targets: verify the actual relay
+wiring, module compatibility and boot/reset behavior before connecting equipment;
+change the pin/polarity in `menuconfig` as needed. These defaults are not a
+physical-safety guarantee.
+Existing `sdkconfig` values take precedence; an old C6 GPIO26 setting is not
+automatically migrated. The committed GPIO24–30 flash guard still aborts before
+GPIO access, including with `NDEBUG`.
+See the [relay setup notes](docs/implementation/collector-api.md#relay-backed-collector-unit).
+The current sensing hardware
 and ESP32-C6 operation have not been physically validated. See Espressif's
 [GPIO documentation](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32c6/api-reference/peripherals/gpio.html)
 and the [CT fixture notes](docs/implementation/ct-test-fixture.md).

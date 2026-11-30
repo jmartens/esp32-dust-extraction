@@ -54,8 +54,8 @@ Configure the relay under **Open Extraction** in `idf.py menuconfig`:
 
 | Setting | Default | Description |
 | ------- | ------- | ----------- |
-| Collector relay GPIO pin | GPIO 26 | Output pin connected to the relay |
-| Collector relay polarity | Active high | Select active high or active low |
+| Collector relay GPIO pin | ESP32: GPIO26; ESP32-C6: GPIO23 | Output pin connected to the relay; C6 GPIO23 has an SDIO alternate function |
+| Collector relay polarity | Active high | Select active high or active low for the actual relay wiring |
 | Collector automatic start delay | 1000 ms | Delay for new demand while already in AUTO; returning to AUTO with active demand starts immediately |
 
 Choose an output-capable pin that is not reserved by the board or flash
@@ -63,13 +63,26 @@ interface. The ESP relay driver presets the GPIO's off level before enabling
 output mode, so active-low relays are not briefly energized during
 initialization.
 
-On ESP32-C6, the driver rejects GPIO24–30 (SPI flash) with an explicit log
-message and unconditional `esp_system_abort` before either GPIO write or output
-configuration, including in builds defining `NDEBUG`. This includes the
-unchanged default GPIO26: configure a
-board-verified pin yourself; no replacement is selected automatically.
-Other targets, including the original ESP32, retain their existing behavior.
-Passing this guard is not a guarantee of board-specific pin suitability.
+ESP32-C6 now defaults to GPIO23. Its SDIO alternate function means it must not
+also be assigned to an active SDIO peripheral. The original ESP32 default remains
+GPIO26; relay polarity remains active high on both targets. There are no new
+confirmation switches or startup opt-ins.
+
+**Existing sdkconfig:** saved settings override Kconfig defaults. An older C6
+configuration containing GPIO26 is not automatically changed to GPIO23.
+Review the relay setting in `menuconfig` or deliberately regenerate the
+configuration, preserving any other board-specific settings you need.
+The existing C6 GPIO24–30 flash guard still logs an explicit error and calls
+unconditional `esp_system_abort` before GPIO access, including with `NDEBUG`.
+
+Verify pin availability, electrical suitability and polarity against the actual
+board and relay wiring before connecting equipment. Neither GPIO23 nor the
+active-high default proves physical safety or confirms a motor is stopped.
+The existing active-high hardware contract is GPIO low for commanded off and
+high for commanded on. Verify that the actual relay module supports that
+contract, and verify power-up/reset/boot behavior before connecting machinery.
+The application's off-level preset does not guarantee safe levels before the
+application takes control of the pin.
 
 The focused relay host tests compile the real driver for both target
 configurations, with and without `NDEBUG`, using fake GPIO, abort and error-check
@@ -86,6 +99,10 @@ ctest --test-dir firmware/components/esp_relay_driver/test/host/build \
 
 The main host test script also runs these tests. Each C6 executable runs six
 Unity tests; each ESP32 executable runs three (18 tests across four executables).
+Five additional CTest cases run the real IDF `kconfgen` against the relay
+Kconfig: both target defaults, explicit GPIO/polarity overrides on each target,
+and preservation of an existing C6 GPIO26 setting. They validate generated
+configuration rather than searching Kconfig source text.
 The focused command above writes `relay-tests.xml` in the build directory.
 These tests do not validate physical pin wiring or flash behavior on hardware.
 GPIO23 exercises the adjacent non-reserved C6
