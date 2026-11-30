@@ -14,7 +14,9 @@ add_executable(esp_machine_profile_storage_tests
     "${IDF_COMPONENTS}/unity/unity/src/unity.c"
 )
 target_compile_features(esp_machine_profile_storage_tests PRIVATE cxx_std_20)
-target_compile_options(esp_machine_profile_storage_tests PRIVATE -Wall -Wextra -Werror)
+target_compile_options(esp_machine_profile_storage_tests PRIVATE
+    -Wall -Wextra -Werror
+)
 target_include_directories(esp_machine_profile_storage_tests PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}"
     "${COMPONENTS_DIR}/esp_machine_profile_storage/include"
@@ -27,5 +29,7 @@ target_include_directories(esp_machine_profile_storage_tests PRIVATE
     "${IDF_COMPONENTS}/esp_common/include"
 )
 enable_testing()
-add_test(NAME esp_machine_profile_storage
-         COMMAND esp_machine_profile_storage_tests)
+add_test(
+    NAME esp_machine_profile_storage
+    COMMAND esp_machine_profile_storage_tests
+)

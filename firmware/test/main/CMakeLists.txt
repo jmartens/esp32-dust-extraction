@@ -50,6 +50,9 @@ set(MACHINE_DEMAND_SOURCE_TEST_DIR
 set(MACHINE_DEMAND_PRODUCER_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_demand_producer/test"
 )
+set(MACHINE_SENSOR_FAULT_TEST_DIR
+    "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_sensor_fault_service/test"
+)
 set(CURRENT_TRANSFORMER_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/current_transformer/test"
 )
@@ -93,7 +96,7 @@ idf_component_register(
         "${RELAY_TEST_DIR}/test_relay_driver.cpp"
         "${MACHINE_DEMAND_SOURCE_TEST_DIR}/test_machine_demand_source.cpp"
         "${MACHINE_DEMAND_PRODUCER_TEST_DIR}/test_machine_demand_producer.cpp"
-        "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_sensor_fault_service/test/test_machine_sensor_fault_service.cpp"
+        "${MACHINE_SENSOR_FAULT_TEST_DIR}/test_machine_sensor_fault_service.cpp"
         "${CURRENT_TRANSFORMER_TEST_DIR}/test_current_transformer.cpp"
         "${MACHINE_DEMAND_THRESHOLD_TEST_SOURCE}"
         "${CONFIG_SERVICE_TEST_DIR}/test_controller_configuration_service.cpp"
