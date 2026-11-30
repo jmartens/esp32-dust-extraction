@@ -64,8 +64,23 @@ Build and run host tests without a local ESP-IDF install (Docker only):
 # Linux / macOS
 make build
 make test
-```n
+```
 See [docs/implementation/build-system.md](docs/implementation/build-system.md).
+
+**ESP32-C6:** The collector relay defaults to GPIO23 (an SDIO alternate-function
+pin); do not use that pin simultaneously for SDIO. Original ESP32 keeps GPIO26.
+Polarity remains active high by default on both targets: verify the actual relay
+wiring, module compatibility and boot/reset behavior before connecting equipment;
+change the pin/polarity in `menuconfig` as needed. These defaults are not a
+physical-safety guarantee.
+Existing `sdkconfig` values take precedence; an old C6 GPIO26 setting is not
+automatically migrated. The committed GPIO24–30 flash guard still aborts before
+GPIO access, including with `NDEBUG`.
+See the [relay setup notes](docs/implementation/collector-api.md#relay-backed-collector-unit).
+The current sensing hardware
+and ESP32-C6 operation have not been physically validated. See Espressif's
+[GPIO documentation](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32c6/api-reference/peripherals/gpio.html)
+and the [CT fixture notes](docs/implementation/ct-test-fixture.md).
 
 ## Status
 

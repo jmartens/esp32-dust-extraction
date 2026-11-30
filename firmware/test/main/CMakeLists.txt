@@ -47,6 +47,12 @@ set(RELAY_TEST_DIR "${OPEN_EXTRACTION_COMPONENTS_DIR}/relay/test")
 set(MACHINE_DEMAND_SOURCE_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_demand_source/test"
 )
+set(MACHINE_DEMAND_PRODUCER_TEST_DIR
+    "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_demand_producer/test"
+)
+set(MACHINE_SENSOR_FAULT_TEST_DIR
+    "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_sensor_fault_service/test"
+)
 set(CURRENT_TRANSFORMER_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/current_transformer/test"
 )
@@ -58,6 +64,9 @@ set(MACHINE_DEMAND_THRESHOLD_TEST_SOURCE
 )
 set(CONFIG_SERVICE_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/controller_configuration_service/test"
+)
+set(MACHINE_PROFILE_STORAGE_TEST_DIR
+    "${OPEN_EXTRACTION_COMPONENTS_DIR}/machine_profile_storage/test"
 )
 set(MACHINE_DEMAND_STARTED_TEST_SOURCE
     "${MACHINE_DEMAND_EVENTS_TEST_DIR}/test_machine_demand_started.cpp"
@@ -86,9 +95,13 @@ idf_component_register(
         "${HTTP_SERVER_TEST_DIR}/test_http_server.cpp"
         "${RELAY_TEST_DIR}/test_relay_driver.cpp"
         "${MACHINE_DEMAND_SOURCE_TEST_DIR}/test_machine_demand_source.cpp"
+        "${MACHINE_DEMAND_PRODUCER_TEST_DIR}/test_machine_demand_producer.cpp"
+        "${MACHINE_SENSOR_FAULT_TEST_DIR}/test_machine_sensor_fault_service.cpp"
         "${CURRENT_TRANSFORMER_TEST_DIR}/test_current_transformer.cpp"
         "${MACHINE_DEMAND_THRESHOLD_TEST_SOURCE}"
         "${CONFIG_SERVICE_TEST_DIR}/test_controller_configuration_service.cpp"
+        "${MACHINE_PROFILE_STORAGE_TEST_DIR}/test_machine_profile_storage.cpp"
+        "test_machine_demand_profile_integration.cpp"
         "${MACHINE_DEMAND_STARTED_TEST_SOURCE}"
     PRIV_REQUIRES
         unity
@@ -112,7 +125,12 @@ idf_component_register(
         http_routes
         http_server
         machine_demand_source
+        machine_demand_producer
+        machine_sensor_fault_service
+        machine_demand_startup
         controller_configuration_service
+        machine_profile_storage
+        esp_machine_profile_storage
         current_transformer
         machine_demand_threshold
         relay
