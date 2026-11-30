@@ -42,7 +42,7 @@ Replace `esp32` with your board's actual supported target (for example,
 `esp32c6`) and `COM5` with its serial port. On ESP32-C6 using native USB,
 select **USB Serial/JTAG Controller** under **Component config > ESP System
 Settings > Channel for console output** in `idf.py menuconfig` before building.
-The test uses ESP-IDF v6.1's configured stdio backend, including UART and USB
+The test uses ESP-IDF v6.1.1's configured stdio backend, including UART and USB
 Serial/JTAG. For UART, use the board's USB-UART connection.
 
 Alternatively, use the repository's pinned Docker environment:
