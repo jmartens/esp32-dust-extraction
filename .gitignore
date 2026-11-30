@@ -20,3 +20,8 @@ firmware/dependencies.lock
 firmware/test/sdkconfig
 firmware/test/dependencies.lock
 firmware/test/sdkconfig.old
+firmware/approval_test/build/
+firmware/approval_test/sdkconfig
+firmware/approval_test/sdkconfig.old
+firmware/approval_test/dependencies.lock
+firmware/approval_test/managed_components/
