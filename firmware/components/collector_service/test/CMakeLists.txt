@@ -10,4 +10,5 @@ idf_component_register(
         command_dispatcher
         event
         event_dispatcher
+        relay_backed_collector_unit
 )

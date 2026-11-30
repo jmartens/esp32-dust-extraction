@@ -14,6 +14,9 @@ set(COLLECTOR_COMMANDS_TEST_DIR
 set(COLLECTOR_API_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/collector_api/test"
 )
+set(COLLECTOR_AUTOMATION_TEST_DIR
+    "${OPEN_EXTRACTION_COMPONENTS_DIR}/collector_automation/test"
+)
 set(COLLECTOR_PAGE_TEST_DIR
     "${OPEN_EXTRACTION_COMPONENTS_DIR}/collector_page/test"
 )
@@ -53,6 +56,7 @@ idf_component_register(
         "${COLLECTOR_EVENTS_TEST_DIR}/test_collector_events.cpp"
         "${COLLECTOR_COMMANDS_TEST_DIR}/test_collector_commands.cpp"
         "${COLLECTOR_API_TEST_DIR}/test_collector_api.cpp"
+        "${COLLECTOR_AUTOMATION_TEST_DIR}/test_collector_automation.cpp"
         "${COLLECTOR_PAGE_TEST_DIR}/test_collector_page.cpp"
         "${COLLECTOR_SERVICE_TEST_DIR}/test_collector_service.cpp"
         "${COLLECTOR_STATE_MACHINE_TEST_DIR}/test_collector_state_machine.cpp"
@@ -72,6 +76,7 @@ idf_component_register(
         demand_aggregator
         adc
         collector_api
+        collector_automation
         collector_commands
         collector_events
         collector_page
