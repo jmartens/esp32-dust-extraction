@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare ESP-IDF build output as flashable ESP32 release assets."""
+"""Prepare ESP-IDF build output as target-specific flashable release assets."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from pathlib import Path
 
 
 PROJECT_NAME = "open_extraction"
+SUPPORTED_TARGETS = ("esp32", "esp32c6")
 REQUIRED_IMAGES = (
     Path("bootloader/bootloader.bin"),
     Path("partition_table/partition-table.bin"),
@@ -51,9 +52,17 @@ def rewrite_flash_args(flash_args: str, image_names: dict[Path, str]) -> str:
     return "\n".join(rewritten_lines) + "\n"
 
 
-def package_firmware(build_dir: Path, output_dir: Path, commit: str) -> None:
+def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str) -> None:
     """Validate ESP-IDF output and prepare individual flashable release assets."""
+    if target not in SUPPORTED_TARGETS:
+        raise ValueError(f"Unsupported firmware target: {target}")
     build_dir = build_dir.resolve()
+    description_path = build_dir / "project_description.json"
+    description = json.loads(description_path.read_text(encoding="utf-8"))
+    if description.get("target") != target:
+        raise ValueError(
+            f"Build target {description.get('target')!r} does not match requested target {target!r}"
+        )
     flash_args_path = build_dir / "flash_args"
     if not flash_args_path.is_file():
         raise FileNotFoundError(f"ESP-IDF flash arguments not found: {flash_args_path}")
@@ -74,12 +83,13 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str) -> None:
         source = build_dir / relative_path
         if not source.is_file():
             raise FileNotFoundError(f"Image referenced by flash_args not found: {relative_path}")
-        if relative_path.name in image_names.values():
+        destination_name = f"{target}-{relative_path.name}"
+        if destination_name in image_names.values():
             raise ValueError(
                 f"Duplicate binary filename cannot be uploaded separately: {relative_path.name}"
             )
         packaged_images[relative_path] = source
-        image_names[relative_path] = relative_path.name
+        image_names[relative_path] = destination_name
 
     instructions = Path(__file__).resolve().parents[1] / "firmware" / "FLASHING.md"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -98,19 +108,19 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str) -> None:
             }
         )
 
-    (output_dir / "flash_args").write_text(
+    (output_dir / f"{target}-flash_args").write_text(
         rewrite_flash_args(flash_args, image_names), encoding="utf-8"
     )
-    (output_dir / "README.md").write_text(
+    (output_dir / f"{target}-README.md").write_text(
         instructions.read_text(encoding="utf-8"), encoding="utf-8"
     )
     manifest = {
         "project": PROJECT_NAME,
-        "target": "esp32",
+        "target": target,
         "source_commit": commit,
         "images": manifest_images,
     }
-    (output_dir / "manifest.json").write_text(
+    (output_dir / f"{target}-manifest.json").write_text(
         json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
 
@@ -121,8 +131,9 @@ def main() -> None:
     parser.add_argument("--build-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--target", required=True, choices=SUPPORTED_TARGETS)
     args = parser.parse_args()
-    package_firmware(args.build_dir, args.output_dir, args.commit)
+    package_firmware(args.build_dir, args.output_dir, args.commit, args.target)
 
 
 if __name__ == "__main__":
