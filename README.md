@@ -67,6 +67,11 @@ make test
 ```
 See [docs/implementation/build-system.md](docs/implementation/build-system.md).
 
+For a disconnected spare board, the separate
+[approval persistence test firmware](firmware/approval_test/README.md) provides
+a serial save/approve/restart/revoke workflow using real NVS and isolated
+synthetic fixture state. It is not device pairing or production automation.
+
 **ESP32-C6:** The collector relay defaults to GPIO23 (an SDIO alternate-function
 pin); do not use that pin simultaneously for SDIO. Original ESP32 keeps GPIO26.
 Polarity remains active high by default on both targets: verify the actual relay

@@ -11,6 +11,11 @@ add_executable(esp_machine_profile_storage_tests
     runner.cpp
     ../test_esp_machine_profile_storage.cpp
     ../../src/esp_machine_profile_storage.cpp
+    "${COMPONENTS_DIR}/../approval_test/main/main.cpp"
+    "${COMPONENTS_DIR}/machine_profile_storage/src/machine_profile_storage.cpp"
+    "${COMPONENTS_DIR}/controller_configuration_service/src/controller_configuration_service.cpp"
+    "${COMPONENTS_DIR}/machine_demand_threshold/src/demand_threshold_evaluator.cpp"
+    "${COMPONENTS_DIR}/event/src/event.cpp"
     "${IDF_COMPONENTS}/unity/unity/src/unity.c"
 )
 target_compile_features(esp_machine_profile_storage_tests PRIVATE cxx_std_20)
@@ -24,6 +29,7 @@ target_include_directories(esp_machine_profile_storage_tests PRIVATE
     "${COMPONENTS_DIR}/controller_configuration_service/include"
     "${COMPONENTS_DIR}/machine_demand_source/include"
     "${COMPONENTS_DIR}/machine_demand_threshold/include"
+    "${COMPONENTS_DIR}/event/include"
     "${IDF_COMPONENTS}"
     "${IDF_COMPONENTS}/nvs_flash/include"
     "${IDF_COMPONENTS}/esp_common/include"
