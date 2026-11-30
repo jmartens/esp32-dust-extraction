@@ -24,9 +24,10 @@ re-owns the build/ccache volumes, so root-owned files left by the PowerShell wra
 
 ## Design
 
-* **Pinned image**: the tag lives only in `scripts/idf-version` (currently `v6.1`, matching
-  `esp_idf_version` in `.github/workflows/build.yml`). Both wrappers read it. To switch versions,
-  edit that file (and the workflow) in one change (Renovate does this: custom regex managers in `renovate.json` track both as `espressif/idf` in one grouped PR; minor/major bumps need approval on the dependency dashboard); `IDF_IMAGE` overrides the full image name.
+* **Pinned image**: both wrappers read `scripts/idf-version` (currently `v6.1.1`), matching
+  `esp_idf_version` in the build and release workflows. To switch versions,
+  update all three together (Renovate tracks them as `espressif/idf` in one grouped PR;
+  minor/major bumps need approval on the dependency dashboard); `IDF_IMAGE` overrides the full image name.
 * **Working directory**: the project root is mounted at `/project` and commands run in
   `/project/firmware` (or `/project/firmware/test`), because the root is not an IDF project.
 * **Container-local build output**: builds use `-B /build/<target>` on a named volume
@@ -47,7 +48,7 @@ re-owns the build/ccache volumes, so root-owned files left by the PowerShell wra
 
 * Patch updates of the IDF image open PRs automatically; minor and major updates wait for approval on the Renovate dependency dashboard.
 * Rationale: IDF minors can change deprecations, Kconfig/sdkconfig, component APIs and managed-component compatibility, and the build uses `-Werror`, so a toolchain change should be deliberate. CI (build and host tests) still validates every update PR, but does not cover hardware behaviour.
-* Both `scripts/idf-version` and `esp_idf_version` in the build workflow are tracked as `espressif/idf` and grouped into one PR so they stay in sync.
+* `scripts/idf-version` and `esp_idf_version` in the build and release workflows are tracked as `espressif/idf` and grouped into one PR so they stay in sync.
 
 ## Troubleshooting
 
@@ -63,7 +64,7 @@ re-owns the build/ccache volumes, so root-owned files left by the PowerShell wra
 ## CI decision
 
 CI builds ESP32 and ESP32-C6 in separate matrix jobs, with target-specific ccache keys and generated
-sdkconfig files. It keeps `espressif/esp-idf-ci-action`, which runs the same `espressif/idf:v6.1`
+sdkconfig files. It keeps `espressif/esp-idf-ci-action`, which runs the same `espressif/idf:v6.1.1`
 image with the same ccache settings and `run_coverage.sh` and adds GitHub cache integration. Local
 and CI builds therefore share image, tag, and test script; keep the workflow tag in sync with
 `scripts/idf-version`.
