@@ -64,8 +64,15 @@ Build and run host tests without a local ESP-IDF install (Docker only):
 # Linux / macOS
 make build
 make test
-```n
+```
 See [docs/implementation/build-system.md](docs/implementation/build-system.md).
+
+**ESP32-C6:** Do not use the default collector relay GPIO 26 on this target;
+it is normally used for SPI flash. Select and verify a board-appropriate relay
+pin and polarity before running the firmware. The current sensing hardware
+and ESP32-C6 operation have not been physically validated. See Espressif's
+[GPIO documentation](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32c6/api-reference/peripherals/gpio.html)
+and the [CT fixture notes](docs/implementation/ct-test-fixture.md).
 
 ## Status
 

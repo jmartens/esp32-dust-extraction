@@ -84,7 +84,7 @@ Part values are indicative and MUST be confirmed against the CT datasheet.
 | Bias resistors 2 x 10 kOhm and 10 uF capacitor | 1 set | Mid-rail bias |
 | RC low-pass filter (1 kOhm, 100 nF) | 1 | ADC anti-alias |
 | TVS or Schottky clamp diodes | 2 | ADC protection |
-| ESP32 dev board | 1 | ADC1 channel, e.g. GPIO34 |
+| ESP32 dev board | 1 | ADC1 channel; GPIO34 is an original ESP32 example, not an ESP32-C6 mapping |
 | Isolated low-voltage AC source | 1 | Method A |
 | Rheostat or resistor set | 1 | Sets current levels |
 | Reference true-RMS multimeter or clamp meter | 1 | Calibrated reference |

@@ -23,7 +23,9 @@ menu "Open Extraction"
         default 26
         help
             GPIO output pin connected to the collector relay. Avoid pins
-            reserved for flash or board-specific functions.
+            reserved for flash or board-specific functions. The default 26
+            is not suitable for ESP32-C6: GPIO26 is usually used for SPI flash.
+            Choose a pin for the actual board and relay wiring before use.
 
     choice OPEN_EXTRACTION_COLLECTOR_RELAY_POLARITY
         prompt "Collector relay polarity"
