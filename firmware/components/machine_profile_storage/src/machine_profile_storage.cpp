@@ -152,4 +152,60 @@ MachineProfileStorage::save(const MachineUnitIdentity identity,
   return blobs_.write(key, bytes);
 }
 
+ProfileStorageResult MachineUnitApprovalStorage::load(
+    controller_configuration_service::ApprovedMachineUnits &units) const {
+  Bytes bytes;
+  const auto result = blobs_.read("unit_approvals", bytes);
+  if (result != ProfileStorageResult::success) {
+    return result;
+  }
+  std::size_t offset = 0;
+  std::uint64_t version, count;
+  if (!take(bytes, offset, 1, version) || version != 1 ||
+      !take(bytes, offset, 2, count)) {
+    return ProfileStorageResult::error;
+  }
+  controller_configuration_service::ApprovedMachineUnits loaded;
+  for (std::uint64_t i = 0; i < count; ++i) {
+    std::string parts[2];
+    for (auto &part : parts) {
+      std::uint64_t size;
+      if (!take(bytes, offset, 2, size) || size > bytes.size() - offset) {
+        return ProfileStorageResult::error;
+      }
+      part.assign(bytes.begin() + offset, bytes.begin() + offset + size);
+      offset += size;
+    }
+    if (!controller_configuration_service::is_valid({parts[0], parts[1]}) ||
+        !loaded.emplace(parts[0], parts[1]).second) {
+      return ProfileStorageResult::error;
+    }
+  }
+  if (offset != bytes.size()) {
+    return ProfileStorageResult::error;
+  }
+  units = std::move(loaded);
+  return ProfileStorageResult::success;
+}
+
+ProfileStorageResult MachineUnitApprovalStorage::save(
+    const controller_configuration_service::ApprovedMachineUnits &units) {
+  if (units.size() > std::numeric_limits<std::uint16_t>::max()) {
+    return ProfileStorageResult::error;
+  }
+  Bytes bytes;
+  append(bytes, 1, 1);
+  append(bytes, units.size(), 2);
+  for (const auto &[device_uid, unit_id] : units) {
+    if (!controller_configuration_service::is_valid({device_uid, unit_id})) {
+      return ProfileStorageResult::error;
+    }
+    for (const auto &part : {device_uid, unit_id}) {
+      append(bytes, part.size(), 2);
+      bytes.insert(bytes.end(), part.begin(), part.end());
+    }
+  }
+  return blobs_.write("unit_approvals", bytes);
+}
+
 } // namespace open_extraction::machine_profile_storage

@@ -8,9 +8,13 @@
 
 namespace {
 using namespace open_extraction;
+using controller_configuration_service::ApprovedMachineUnits;
+using controller_configuration_service::ConfigurationResult;
+using controller_configuration_service::ControllerConfigurationService;
 using controller_configuration_service::MachineUnitIdentity;
 using controller_configuration_service::MachineUnitProfile;
 using machine_profile_storage::MachineProfileStorage;
+using machine_profile_storage::MachineUnitApprovalStorage;
 using machine_profile_storage::ProfileStorageResult;
 
 constexpr MachineUnitIdentity saw_id{"MACHINE-58BF25A77109", "saw"};
@@ -341,4 +345,228 @@ TEST_CASE("unsupported versions and malformed records preserve output",
                           static_cast<int>(storage.save(saw_id, before)));
     TEST_ASSERT_TRUE(record == malformed);
   }
+}
+
+TEST_CASE(
+    "persistent approvals restore full identities without profile inference",
+    "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineProfileStorage profiles(blobs);
+  MachineUnitApprovalStorage approvals(blobs);
+  const MachineUnitIdentity other_device{"MACHINE-112233445566", "saw"};
+  const auto expected = profile(2.0F, 4.0F, 1.0F, 10);
+  for (const auto identity : {saw_id, planer_id, other_device}) {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::success),
+                          static_cast<int>(profiles.save(identity, expected)));
+  }
+  {
+    ControllerConfigurationService service(profiles, approvals);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationResult::storage_error),
+        static_cast<int>(service.approve_machine_unit(saw_id)));
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationResult::success),
+        static_cast<int>(service.restore_machine_unit_approvals()));
+    for (const auto identity : {saw_id, planer_id}) {
+      TEST_ASSERT_EQUAL_INT(
+          static_cast<int>(ConfigurationResult::success),
+          static_cast<int>(service.approve_machine_unit(identity)));
+    }
+  }
+  MachineUnitApprovalStorage recreated_approvals(blobs);
+  ControllerConfigurationService restored(profiles, recreated_approvals);
+  auto output = expected;
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::storage_error),
+      static_cast<int>(restored.load_machine_unit_profile(saw_id, output)));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(restored.restore_machine_unit_approvals()));
+  const ApprovedMachineUnits registered{
+      {std::string(saw_id.device_uid), "saw"},
+      {std::string(planer_id.device_uid), "planer"}};
+  TEST_ASSERT_TRUE(restored.approved_machine_units() == registered);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(restored.load_machine_unit_profile(saw_id, output)));
+  assert_profile(expected, output);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::not_approved),
+                        static_cast<int>(restored.load_machine_unit_profile(
+                            other_device, output)));
+}
+
+TEST_CASE("persistent revocation survives recreation and keeps other approvals",
+          "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineProfileStorage profiles(blobs);
+  MachineUnitApprovalStorage approvals(blobs);
+  ControllerConfigurationService service(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  for (const auto identity : {saw_id, planer_id}) {
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationResult::success),
+        static_cast<int>(service.approve_machine_unit(identity)));
+  }
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::success),
+                        static_cast<int>(service.revoke_machine_unit(saw_id)));
+  ControllerConfigurationService restored(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(restored.restore_machine_unit_approvals()));
+  const ApprovedMachineUnits expected{
+      {std::string(planer_id.device_uid), "planer"}};
+  TEST_ASSERT_TRUE(restored.approved_machine_units() == expected);
+  MachineUnitProfile output{};
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::not_approved),
+      static_cast<int>(restored.load_machine_unit_profile(saw_id, output)));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(restored.revoke_machine_unit(planer_id)));
+  ControllerConfigurationService empty(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(empty.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(empty.approved_machine_units().empty());
+}
+
+TEST_CASE(
+    "approval storage failures fail closed and expose nondurable revocation",
+    "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineProfileStorage profiles(blobs);
+  MachineUnitApprovalStorage approvals(blobs);
+  ControllerConfigurationService service(profiles, approvals);
+  MachineUnitProfile output{};
+  blobs.fail_read = true;
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::storage_error),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(service.approved_machine_units().empty());
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::storage_error),
+      static_cast<int>(service.load_machine_unit_profile(saw_id, output)));
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::storage_error),
+                        static_cast<int>(service.revoke_machine_unit(saw_id)));
+  blobs.fail_read = false;
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  blobs.fail_write = true;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::storage_error),
+                        static_cast<int>(service.approve_machine_unit(saw_id)));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::not_approved),
+      static_cast<int>(service.load_machine_unit_profile(saw_id, output)));
+  blobs.fail_write = false;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::success),
+                        static_cast<int>(service.approve_machine_unit(saw_id)));
+  blobs.fail_write = true;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::storage_error),
+                        static_cast<int>(service.revoke_machine_unit(saw_id)));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::not_approved),
+      static_cast<int>(service.load_machine_unit_profile(saw_id, output)));
+  // Restore is startup-only: it must not undo a failed runtime revocation.
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(service.approved_machine_units().empty());
+  ControllerConfigurationService rebooted(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(rebooted.restore_machine_unit_approvals()));
+  const ApprovedMachineUnits old_approval{
+      {std::string(saw_id.device_uid), "saw"}};
+  TEST_ASSERT_TRUE(rebooted.approved_machine_units() == old_approval);
+  blobs.fail_write = false;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::success),
+                        static_cast<int>(service.revoke_machine_unit(saw_id)));
+  ControllerConfigurationService retried(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(retried.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(retried.approved_machine_units().empty());
+}
+
+TEST_CASE("malformed approval registries never restore partial approvals",
+          "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineProfileStorage profiles(blobs);
+  MachineUnitApprovalStorage approvals(blobs);
+  const ApprovedMachineUnits expected{{std::string(saw_id.device_uid), "saw"}};
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::success),
+                        static_cast<int>(approvals.save(expected)));
+  auto &record = blobs.values.at("unit_approvals");
+  const auto valid_record = record;
+  for (int kind = 0; kind < 6; ++kind) {
+    record = valid_record;
+    switch (kind) {
+    case 0:
+      record[0] = 2;
+      break;
+    case 1:
+      record.pop_back();
+      break;
+    case 2:
+      record.push_back(0);
+      break;
+    case 3:
+      record[5] = 'm';
+      break;
+    case 4:
+      record[1] = 2;
+      record.insert(record.end(), valid_record.begin() + 3, valid_record.end());
+      break;
+    default:
+      record[3] = 255;
+      record[4] = 255;
+      break;
+    }
+    auto output = expected;
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::error),
+                          static_cast<int>(approvals.load(output)));
+    TEST_ASSERT_TRUE(output == expected);
+    ControllerConfigurationService service(profiles, approvals);
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationResult::storage_error),
+        static_cast<int>(service.restore_machine_unit_approvals()));
+    TEST_ASSERT_TRUE(service.approved_machine_units().empty());
+    TEST_ASSERT_EQUAL_INT(
+        static_cast<int>(ConfigurationResult::storage_error),
+        static_cast<int>(service.approve_machine_unit(saw_id)));
+  }
+}
+
+TEST_CASE("approval registry rejects invalid identities without overwriting",
+          "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineUnitApprovalStorage approvals(blobs);
+  const ApprovedMachineUnits original{{std::string(saw_id.device_uid), "saw"}};
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::success),
+                        static_cast<int>(approvals.save(original)));
+  const auto saved = blobs.values;
+  const std::string too_long(65536, 'u');
+  for (const auto &invalid :
+       {ApprovedMachineUnits{{"bad-device", "saw"}},
+        ApprovedMachineUnits{{std::string(saw_id.device_uid), ""}},
+        ApprovedMachineUnits{{std::string(saw_id.device_uid), too_long}}}) {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::error),
+                          static_cast<int>(approvals.save(invalid)));
+    TEST_ASSERT_TRUE(blobs.values == saved);
+  }
+  MachineProfileStorage profiles(blobs);
+  ControllerConfigurationService service(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::invalid_argument),
+      static_cast<int>(service.approve_machine_unit({"bad", "saw"})));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::invalid_argument),
+      static_cast<int>(service.revoke_machine_unit({saw_id.device_uid, ""})));
+  TEST_ASSERT_TRUE(blobs.values == saved);
 }

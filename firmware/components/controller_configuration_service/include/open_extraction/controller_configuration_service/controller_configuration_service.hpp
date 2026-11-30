@@ -24,6 +24,18 @@ struct MachineUnitIdentity {
 
 enum class ProfileStorageResult { success, not_found, error };
 
+using ApprovedMachineUnits = std::set<std::pair<std::string, std::string>>;
+
+class IMachineUnitApprovalStorage {
+public:
+  virtual ~IMachineUnitApprovalStorage() = default;
+  [[nodiscard]] virtual ProfileStorageResult
+  load(ApprovedMachineUnits &units) const = 0;
+  // Replace the complete registry; success means committed across restart.
+  [[nodiscard]] virtual ProfileStorageResult
+  save(const ApprovedMachineUnits &units) = 0;
+};
+
 class IMachineUnitProfileStorage {
 public:
   virtual ~IMachineUnitProfileStorage() = default;
@@ -49,15 +61,25 @@ enum class ConfigurationResult {
 class ControllerConfigurationService final {
 public:
   explicit ControllerConfigurationService(IMachineUnitProfileStorage &storage);
+  ControllerConfigurationService(IMachineUnitProfileStorage &storage,
+                                 IMachineUnitApprovalStorage &approvals);
   ControllerConfigurationService(const ControllerConfigurationService &) =
       delete;
   ControllerConfigurationService &
   operator=(const ControllerConfigurationService &) = delete;
 
-  // In-memory seam only: approvals do not survive service recreation and do
-  // not satisfy durable registration requirements. A trusted Controller caller
-  // must explicitly approve the full identity. Approval does not sample.
-  // Revocation prevents future loads; it does not stop existing producers.
+  // Call once during startup before automatic operation. Missing storage is an
+  // empty registry; other failures block approval and profile loads.
+  [[nodiscard]] ConfigurationResult restore_machine_unit_approvals();
+  [[nodiscard]] const ApprovedMachineUnits &approved_machine_units() const {
+    return approved_units_;
+  }
+
+  // The one-argument constructor retains the in-memory seam. With approval
+  // storage, restore is required and changes are persisted. Only trusted
+  // Controller callers may approve. Revocation blocks future profile loads
+  // even on write failure, but does not stop existing producers. A failed
+  // revoke may reappear after reboot; callers must handle storage_error.
   [[nodiscard]] ConfigurationResult
   approve_machine_unit(MachineUnitIdentity identity);
   [[nodiscard]] ConfigurationResult
@@ -75,7 +97,9 @@ public:
 
 private:
   IMachineUnitProfileStorage &storage_;
-  std::set<std::pair<std::string, std::string>> approved_units_;
+  IMachineUnitApprovalStorage *approval_storage_{};
+  bool approvals_restored_{true};
+  ApprovedMachineUnits approved_units_;
 };
 
 } // namespace open_extraction::controller_configuration_service
