@@ -38,13 +38,49 @@ ControllerConfigurationService::ControllerConfigurationService(
     IMachineUnitProfileStorage &storage)
     : storage_(storage) {}
 
+ControllerConfigurationService::ControllerConfigurationService(
+    IMachineUnitProfileStorage &storage, IMachineUnitApprovalStorage &approvals)
+    : storage_(storage), approval_storage_(&approvals),
+      approvals_restored_(false) {}
+
+ConfigurationResult
+ControllerConfigurationService::restore_machine_unit_approvals() {
+  if (approvals_restored_) {
+    return ConfigurationResult::success;
+  }
+  ApprovedMachineUnits loaded;
+  const auto result = approval_storage_->load(loaded);
+  if (result == ProfileStorageResult::not_found) {
+    loaded.clear();
+  } else if (result != ProfileStorageResult::success) {
+    return ConfigurationResult::storage_error;
+  }
+  for (const auto &[device_uid, unit_id] : loaded) {
+    if (!is_valid({device_uid, unit_id})) {
+      return ConfigurationResult::storage_error;
+    }
+  }
+  approved_units_ = std::move(loaded);
+  approvals_restored_ = true;
+  return ConfigurationResult::success;
+}
+
 ConfigurationResult ControllerConfigurationService::approve_machine_unit(
     const MachineUnitIdentity identity) {
   if (!is_valid(identity)) {
     return ConfigurationResult::invalid_argument;
   }
-  approved_units_.emplace(std::string(identity.device_uid),
-                          std::string(identity.unit_id));
+  if (!approvals_restored_) {
+    return ConfigurationResult::storage_error;
+  }
+  auto updated = approved_units_;
+  updated.emplace(std::string(identity.device_uid),
+                  std::string(identity.unit_id));
+  if (approval_storage_ &&
+      approval_storage_->save(updated) != ProfileStorageResult::success) {
+    return ConfigurationResult::storage_error;
+  }
+  approved_units_ = std::move(updated);
   return ConfigurationResult::success;
 }
 
@@ -53,8 +89,15 @@ ConfigurationResult ControllerConfigurationService::revoke_machine_unit(
   if (!is_valid(identity)) {
     return ConfigurationResult::invalid_argument;
   }
+  if (!approvals_restored_) {
+    return ConfigurationResult::storage_error;
+  }
   approved_units_.erase(
       {std::string(identity.device_uid), std::string(identity.unit_id)});
+  if (approval_storage_ && approval_storage_->save(approved_units_) !=
+                               ProfileStorageResult::success) {
+    return ConfigurationResult::storage_error;
+  }
   return ConfigurationResult::success;
 }
 
@@ -77,6 +120,9 @@ ConfigurationResult ControllerConfigurationService::load_machine_unit_profile(
     return ConfigurationResult::invalid_argument;
   }
 
+  if (!approvals_restored_) {
+    return ConfigurationResult::storage_error;
+  }
   if (approved_units_.find(
           {std::string(identity.device_uid), std::string(identity.unit_id)}) ==
       approved_units_.end()) {
