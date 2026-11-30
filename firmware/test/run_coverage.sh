@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux host tests with gcov instrumentation, runs them and writes
-# coverage reports to firmware/test/coverage. The separate NVS adapter tests
-# use a link-time fake and run without changing the coverage instrumentation.
+# coverage reports to firmware/test/coverage. Platform adapter tests use
+# fakes and run separately without changing the coverage instrumentation.
 set -uo pipefail
 
 cd "$(dirname "$0")" || exit 1
@@ -33,15 +33,17 @@ python -m gcovr --root "$repo_root" --object-directory "$build_dir" \
     --txt "$out_dir/summary.txt"
 report_status=$?
 
-nvs_build_dir="$build_dir/esp-nvs-host"
-if cmake -S "$repo_root/firmware/components/esp_machine_profile_storage/test/host" \
-    -B "$nvs_build_dir" &&
-    cmake --build "$nvs_build_dir" &&
-    ctest --test-dir "$nvs_build_dir" --output-on-failure --no-tests=error; then
-    nvs_status=0
-else
-    nvs_status=1
-fi
+adapter_status=0
+for component in esp_machine_profile_storage esp_adc_driver esp_relay_driver; do
+    adapter_build_dir="$build_dir/$component-host"
+    if ! { cmake -S "$repo_root/firmware/components/$component/test/host" \
+        -B "$adapter_build_dir" &&
+        cmake --build "$adapter_build_dir" &&
+        ctest --test-dir "$adapter_build_dir" --output-on-failure --no-tests=error; }; then
+        echo "$component adapter tests failed" >&2
+        adapter_status=1
+    fi
+done
 
 if [ "$test_status" -ne 0 ]; then
     echo "Host unit tests failed (exit $test_status)" >&2
@@ -50,7 +52,6 @@ fi
 if [ "$report_status" -ne 0 ]; then
     exit "$report_status"
 fi
-if [ "$nvs_status" -ne 0 ]; then
-    echo "NVS adapter tests failed" >&2
-    exit "$nvs_status"
+if [ "$adapter_status" -ne 0 ]; then
+    exit "$adapter_status"
 fi

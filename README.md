@@ -68,8 +68,11 @@ make test
 See [docs/implementation/build-system.md](docs/implementation/build-system.md).
 
 **ESP32-C6:** Do not use the default collector relay GPIO 26 on this target;
-it is normally used for SPI flash. Select and verify a board-appropriate relay
-pin and polarity before running the firmware. The current sensing hardware
+GPIO24–30 are reserved for SPI flash. The relay driver rejects this entire range
+with an explicit error and aborts before setting a GPIO level or enabling output.
+It does not choose a replacement pin; the ESP32 default remains GPIO26.
+Select and verify a board-appropriate relay pin and polarity before running the
+firmware. The current sensing hardware
 and ESP32-C6 operation have not been physically validated. See Espressif's
 [GPIO documentation](https://docs.espressif.com/projects/esp-idf/en/v6.1/esp32c6/api-reference/peripherals/gpio.html)
 and the [CT fixture notes](docs/implementation/ct-test-fixture.md).

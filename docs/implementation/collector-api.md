@@ -63,6 +63,34 @@ interface. The ESP relay driver presets the GPIO's off level before enabling
 output mode, so active-low relays are not briefly energized during
 initialization.
 
+On ESP32-C6, the driver rejects GPIO24–30 (SPI flash) with an explicit log
+message and unconditional `esp_system_abort` before either GPIO write or output
+configuration, including in builds defining `NDEBUG`. This includes the
+unchanged default GPIO26: configure a
+board-verified pin yourself; no replacement is selected automatically.
+Other targets, including the original ESP32, retain their existing behavior.
+Passing this guard is not a guarantee of board-specific pin suitability.
+
+The focused relay host tests compile the real driver for both target
+configurations, with and without `NDEBUG`, using fake GPIO, abort and error-check
+functions. The `NDEBUG` error-check fake evaluates its argument without
+aborting, matching ESP-IDF. In an ESP-IDF shell:
+
+```sh
+cmake -S firmware/components/esp_relay_driver/test/host \
+  -B firmware/components/esp_relay_driver/test/host/build
+cmake --build firmware/components/esp_relay_driver/test/host/build
+ctest --test-dir firmware/components/esp_relay_driver/test/host/build \
+  -V --no-tests=error --output-junit relay-tests.xml
+```
+
+The main host test script also runs these tests. Each C6 executable runs six
+Unity tests; each ESP32 executable runs three (18 tests across four executables).
+The focused command above writes `relay-tests.xml` in the build directory.
+These tests do not validate physical pin wiring or flash behavior on hardware.
+GPIO23 exercises the adjacent non-reserved C6
+boundary; there is no corresponding valid GPIO above GPIO30 on this target.
+
 ## Errors
 
 Errors use the body `{ "error": "<message>" }`.

@@ -9,6 +9,8 @@
 
 namespace open_extraction::esp_adc_driver {
 
+struct EspAdcUnitState;
+
 struct EspAdcConfig {
   adc_unit_t unit;
   adc_channel_t channel;
@@ -18,7 +20,8 @@ struct EspAdcConfig {
 
 class EspAdcDriver final : public adc::AdcSampler {
 public:
-  // Aborts if the configuration is invalid or the ADC cannot be initialised.
+  // Aborts on invalid configuration, duplicate channel ownership, or an IDF
+  // initialization/configuration error.
   explicit EspAdcDriver(EspAdcConfig config);
   ~EspAdcDriver() override;
 
@@ -33,7 +36,7 @@ public:
 private:
   EspAdcConfig esp_config_;
   adc::AdcConfig config_;
-  adc_oneshot_unit_handle_t handle_ = nullptr;
+  EspAdcUnitState *unit_owner_ = nullptr;
 };
 
 } // namespace open_extraction::esp_adc_driver
