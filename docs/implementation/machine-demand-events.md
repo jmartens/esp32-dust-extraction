@@ -126,7 +126,11 @@ discover hardware, authenticate a device, configure sensors or begin sampling.
 An approved Unit without a valid saved profile still cannot start.
 
 `approve_machine_unit` commits the updated registry before granting access;
-failure returns `storage_error` without granting new approval.
+failure returns `storage_error` without granting new approval in the current
+service. A backend can apply or commit the replacement and then report failure,
+so the failed grant **may appear after service recreation or reboot**. Repeated
+restore in the current service does not grant it. A storage error does not
+establish whether the old or new registry is durable.
 `revoke_machine_unit` removes runtime approval first and commits the remaining
 registry, including an empty registry. Failure returns `storage_error` and blocks
 future loads in this service, but the old approval may return after reboot.
@@ -134,11 +138,20 @@ Retry revocation and handle errors explicitly; repeated restore in the same
 service does not undo runtime revocation. Existing producers are unaffected and
 must be stopped or destroyed by their owner.
 
+After an indeterminate grant, a trusted Controller caller should reconcile
+intent: retry approval if it is still intended, or explicitly revoke and require
+a successful commit if it is cancelled. Revoking an identity absent from the
+current runtime set still writes the complete registry, allowing that
+reconciliation. A compensating write can also fail or be interrupted, so this
+API cannot guarantee that a failed grant remains absent after reboot. Do not
+treat a storage error as a durable cancellation or rely on reboot to resolve it.
+
 Writes replace one complete blob through the backend; the NVS adapter reports
 success only after `nvs_commit`. Backend integrity and power-loss behavior remain
-backend responsibilities. This API does **not** guarantee durable revocation if
-power fails before commit finishes or a write reports failure. Hardware power-cut
-validation is not provided. Access must be serialized externally (one Controller
+backend responsibilities. This API does **not** guarantee durable revocation or
+durable absence of a failed grant if power fails before commit finishes or a
+write reports failure. Hardware power-cut validation is not provided.
+Access must be serialized externally (one Controller
 owner); concurrent writers or service instances are not supported. Registry size
 is limited by the 16-bit count/identity lengths and actual backend capacity;
 exhaustion returns a storage error. This is a minimal Machine Unit approval

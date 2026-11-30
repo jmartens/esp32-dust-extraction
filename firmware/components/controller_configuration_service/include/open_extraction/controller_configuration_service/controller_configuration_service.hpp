@@ -32,6 +32,7 @@ public:
   [[nodiscard]] virtual ProfileStorageResult
   load(ApprovedMachineUnits &units) const = 0;
   // Replace the complete registry; success means committed across restart.
+  // An error may be indeterminate: the replacement may already be persisted.
   [[nodiscard]] virtual ProfileStorageResult
   save(const ApprovedMachineUnits &units) = 0;
 };
@@ -79,7 +80,9 @@ public:
   // storage, restore is required and changes are persisted. Only trusted
   // Controller callers may approve. Revocation blocks future profile loads
   // even on write failure, but does not stop existing producers. A failed
-  // revoke may reappear after reboot; callers must handle storage_error.
+  // revoke may reappear after reboot. A failed approval does not grant runtime
+  // access, but may appear after reboot if the backend applied the write before
+  // reporting failure. Callers must handle storage_error and reconcile intent.
   [[nodiscard]] ConfigurationResult
   approve_machine_unit(MachineUnitIdentity identity);
   [[nodiscard]] ConfigurationResult

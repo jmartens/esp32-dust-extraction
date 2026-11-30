@@ -40,10 +40,12 @@ public:
       return ProfileStorageResult::error;
     }
     values[std::string(key)] = value;
-    return ProfileStorageResult::success;
+    return fail_after_write ? ProfileStorageResult::error
+                            : ProfileStorageResult::success;
   }
   bool fail_read{};
   bool fail_write{};
+  bool fail_after_write{};
   std::map<std::string, std::vector<std::uint8_t>> values;
 };
 
@@ -489,6 +491,63 @@ TEST_CASE(
       static_cast<int>(ConfigurationResult::success),
       static_cast<int>(retried.restore_machine_unit_approvals()));
   TEST_ASSERT_TRUE(retried.approved_machine_units().empty());
+}
+
+TEST_CASE(
+    "indeterminate approval write denies runtime but can grant after reboot",
+    "[machine_profile_storage]") {
+  FakeBlobs blobs;
+  MachineProfileStorage profiles(blobs);
+  MachineUnitApprovalStorage approvals(blobs);
+  const auto expected_profile = profile(2.0F, 4.0F, 1.0F, 10);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ProfileStorageResult::success),
+      static_cast<int>(profiles.save(saw_id, expected_profile)));
+  ControllerConfigurationService service(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.approve_machine_unit(planer_id)));
+  blobs.fail_after_write = true;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::storage_error),
+                        static_cast<int>(service.approve_machine_unit(saw_id)));
+  const ApprovedMachineUnits runtime_units{
+      {std::string(planer_id.device_uid), "planer"}};
+  TEST_ASSERT_TRUE(service.approved_machine_units() == runtime_units);
+  auto output = expected_profile;
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::not_approved),
+      static_cast<int>(service.load_machine_unit_profile(saw_id, output)));
+  assert_profile(expected_profile, output);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(service.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(service.approved_machine_units() == runtime_units);
+
+  MachineUnitApprovalStorage restored_approvals(blobs);
+  ControllerConfigurationService rebooted(profiles, restored_approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(rebooted.restore_machine_unit_approvals()));
+  const ApprovedMachineUnits persisted_units{
+      {std::string(planer_id.device_uid), "planer"},
+      {std::string(saw_id.device_uid), "saw"}};
+  TEST_ASSERT_TRUE(rebooted.approved_machine_units() == persisted_units);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(rebooted.load_machine_unit_profile(saw_id, output)));
+  assert_profile(expected_profile, output);
+
+  blobs.fail_after_write = false;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(ConfigurationResult::success),
+                        static_cast<int>(service.revoke_machine_unit(saw_id)));
+  ControllerConfigurationService reconciled(profiles, approvals);
+  TEST_ASSERT_EQUAL_INT(
+      static_cast<int>(ConfigurationResult::success),
+      static_cast<int>(reconciled.restore_machine_unit_approvals()));
+  TEST_ASSERT_TRUE(reconciled.approved_machine_units() == runtime_units);
 }
 
 TEST_CASE("malformed approval registries never restore partial approvals",
