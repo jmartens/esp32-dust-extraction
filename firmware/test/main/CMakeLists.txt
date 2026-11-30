@@ -102,6 +102,7 @@ idf_component_register(
         "${CONFIG_SERVICE_TEST_DIR}/test_controller_configuration_service.cpp"
         "${MACHINE_PROFILE_STORAGE_TEST_DIR}/test_machine_profile_storage.cpp"
         "test_machine_demand_profile_integration.cpp"
+        "test_machine_unit_lifecycle.cpp"
         "${MACHINE_DEMAND_STARTED_TEST_SOURCE}"
     PRIV_REQUIRES
         unity
@@ -128,6 +129,7 @@ idf_component_register(
         machine_demand_producer
         machine_sensor_fault_service
         machine_demand_startup
+        machine_unit_lifecycle
         controller_configuration_service
         machine_profile_storage
         esp_machine_profile_storage

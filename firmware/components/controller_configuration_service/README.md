@@ -33,7 +33,9 @@ blocks future loads locally even on a write failure, but a failed durable
 revocation may restore an older approval after restart; callers must handle
 `storage_error`. Revocation does not stop or disable a producer already
 constructed. The owner must serialize service access and manage producer
-lifecycle. Power-loss robustness, authenticated device pairing and trusted
+lifecycle; the unwired `machine_unit_lifecycle` component provides an
+injectable owner without selecting active-demand revocation policy.
+Power-loss robustness, authenticated device pairing and trusted
 Controller authorization are still required for production.
 
 The caller can load a validated profile and pass its threshold and calibration
