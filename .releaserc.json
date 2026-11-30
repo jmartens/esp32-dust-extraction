@@ -25,17 +25,30 @@
       {
         "assets": [
           "dist/esp32-firmware/*.bin",
+          "dist/esp32c6-firmware/*.bin",
           {
-            "path": "dist/esp32-firmware/flash_args",
+            "path": "dist/esp32-firmware/esp32-flash_args",
             "label": "ESP32 esptool flash arguments"
           },
           {
-            "path": "dist/esp32-firmware/manifest.json",
+            "path": "dist/esp32-firmware/esp32-manifest.json",
             "label": "ESP32 firmware manifest"
           },
           {
-            "path": "dist/esp32-firmware/README.md",
+            "path": "dist/esp32-firmware/esp32-README.md",
             "label": "ESP32 flashing instructions"
+          },
+          {
+            "path": "dist/esp32c6-firmware/esp32c6-flash_args",
+            "label": "ESP32-C6 esptool flash arguments"
+          },
+          {
+            "path": "dist/esp32c6-firmware/esp32c6-manifest.json",
+            "label": "ESP32-C6 firmware manifest"
+          },
+          {
+            "path": "dist/esp32c6-firmware/esp32c6-README.md",
+            "label": "ESP32-C6 flashing instructions"
           }
         ]
       }

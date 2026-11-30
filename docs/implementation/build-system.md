@@ -62,10 +62,11 @@ re-owns the build/ccache volumes, so root-owned files left by the PowerShell wra
 
 ## CI decision
 
-CI keeps `espressif/esp-idf-ci-action`. It already runs the same `espressif/idf:v6.1` image with the
-same ccache settings and `run_coverage.sh`, adds GitHub cache integration, and replacing it with the
-wrapper would not simplify the workflow. Local and CI builds therefore share image, tag, and test
-script; keep the workflow tag in sync with `scripts/idf-version`.
+CI builds ESP32 and ESP32-C6 in separate matrix jobs, with target-specific ccache keys and generated
+sdkconfig files. It keeps `espressif/esp-idf-ci-action`, which runs the same `espressif/idf:v6.1`
+image with the same ccache settings and `run_coverage.sh` and adds GitHub cache integration. Local
+and CI builds therefore share image, tag, and test script; keep the workflow tag in sync with
+`scripts/idf-version`.
 
 ## Docker Sandboxes (`sbx`) for AI agents
 
