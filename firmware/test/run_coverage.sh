@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux host tests with gcov instrumentation, runs them and writes
-# coverage reports to firmware/test/coverage. The exit code is the test result;
-# report generation never masks a test failure.
+# coverage reports to firmware/test/coverage. The separate NVS adapter tests
+# use a link-time fake and run without changing the coverage instrumentation.
 set -uo pipefail
 
 cd "$(dirname "$0")" || exit 1
@@ -33,8 +33,24 @@ python -m gcovr --root "$repo_root" --object-directory "$build_dir" \
     --txt "$out_dir/summary.txt"
 report_status=$?
 
+nvs_build_dir="$build_dir/esp-nvs-host"
+if cmake -S "$repo_root/firmware/components/esp_machine_profile_storage/test/host" \
+    -B "$nvs_build_dir" &&
+    cmake --build "$nvs_build_dir" &&
+    ctest --test-dir "$nvs_build_dir" --output-on-failure --no-tests=error; then
+    nvs_status=0
+else
+    nvs_status=1
+fi
+
 if [ "$test_status" -ne 0 ]; then
     echo "Host unit tests failed (exit $test_status)" >&2
     exit "$test_status"
 fi
-exit "$report_status"
+if [ "$report_status" -ne 0 ]; then
+    exit "$report_status"
+fi
+if [ "$nvs_status" -ne 0 ]; then
+    echo "NVS adapter tests failed" >&2
+    exit "$nvs_status"
+fi
