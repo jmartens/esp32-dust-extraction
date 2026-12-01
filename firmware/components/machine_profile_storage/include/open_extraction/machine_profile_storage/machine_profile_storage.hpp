@@ -39,4 +39,22 @@ private:
   IProfileBlobStore &blobs_;
 };
 
+// Separate versioned registry, never inferred from saved profile keys.
+class MachineUnitApprovalStorage final
+    : public controller_configuration_service::IMachineUnitApprovalStorage {
+public:
+  explicit MachineUnitApprovalStorage(IProfileBlobStore &blobs)
+      : blobs_(blobs) {}
+
+  [[nodiscard]] ProfileStorageResult
+  load(controller_configuration_service::ApprovedMachineUnits &units)
+      const override;
+  [[nodiscard]] ProfileStorageResult
+  save(const controller_configuration_service::ApprovedMachineUnits &units)
+      override;
+
+private:
+  IProfileBlobStore &blobs_;
+};
+
 } // namespace open_extraction::machine_profile_storage

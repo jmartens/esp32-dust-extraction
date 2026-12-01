@@ -73,8 +73,9 @@ Configuration Service approval for the full Device UID and Unit Identifier,
 then loads and validates that Unit's persisted profile before constructing a
 producer. Unit Identifiers are unique only within their Physical Device.
 Unapproved identities fail before reading storage or applying calibration.
-Approval is in memory, must be restored by a trusted Controller after service
-recreation, and does not provide durable registration or provision hardware.
+The one-argument Configuration Service constructor keeps approval in memory.
+For persistent registration, use the two-argument constructor and restore the
+separate approval registry as described below; profiles never imply approval.
 Revocation blocks subsequent loads and startup, but does not stop an existing
 producer. Callers must manage producer lifetime and serialize service access.
 The lower-level producer factory does not enforce approval.
@@ -89,3 +90,69 @@ No sampling scheduler, profile reload policy, startup wiring, hardware sensor
 validation or transport delivery is provided here. In particular, a failed
 sensor while demand is active does not generate an automatic stop; system-level
 fault handling remains unspecified.
+
+## Persistent Machine Unit approvals
+
+`machine_profile_storage::MachineUnitApprovalStorage` uses the existing
+`IProfileBlobStore` seam, including `EspNvsProfileBlobStore`, to commit a complete
+registry of approved `(device UID, unit ID)` pairs. The version-1
+`unit_approvals` blob is independent of profile blobs. It contains a little-endian
+16-bit entry count and 16-bit length-prefixed device/Unit strings; duplicate,
+invalid, truncated, trailing and unsupported-version records fail restoration
+without publishing partial approvals. There is no legacy migration.
+
+Startup integration, after initializing the existing configuration NVS
+partition without erasing it:
+
+```cpp
+machine_profile_storage::MachineProfileStorage profiles(blobs);
+machine_profile_storage::MachineUnitApprovalStorage approvals(blobs);
+controller_configuration_service::ControllerConfigurationService config(
+    profiles, approvals);
+const auto result = config.restore_machine_unit_approvals();
+// Handle any result other than ConfigurationResult::success as startup failure.
+```
+
+The referenced `blobs`, storage adapters and service must outlive their users.
+Restore is startup-only and idempotent after success. A missing registry is an
+empty first-run registry; I/O or malformed data returns `storage_error`, leaves
+the registry empty, and blocks approvals, revocations and profile loads until a
+restore retry succeeds. `approved_machine_units()` exposes owned identity pairs
+for Controller startup enumeration; do not retain references across mutations.
+For each known hardware Unit, use the existing
+`machine_demand_startup::create_for_unit` with `config`; no per-boot approval call
+is needed. Approval still requires a trusted Controller caller and does not
+discover hardware, authenticate a device, configure sensors or begin sampling.
+An approved Unit without a valid saved profile still cannot start.
+
+`approve_machine_unit` commits the updated registry before granting access;
+failure returns `storage_error` without granting new approval in the current
+service. A backend can apply or commit the replacement and then report failure,
+so the failed grant **may appear after service recreation or reboot**. Repeated
+restore in the current service does not grant it. A storage error does not
+establish whether the old or new registry is durable.
+`revoke_machine_unit` removes runtime approval first and commits the remaining
+registry, including an empty registry. Failure returns `storage_error` and blocks
+future loads in this service, but the old approval may return after reboot.
+Retry revocation and handle errors explicitly; repeated restore in the same
+service does not undo runtime revocation. Existing producers are unaffected and
+must be stopped or destroyed by their owner.
+
+After an indeterminate grant, a trusted Controller caller should reconcile
+intent: retry approval if it is still intended, or explicitly revoke and require
+a successful commit if it is cancelled. Revoking an identity absent from the
+current runtime set still writes the complete registry, allowing that
+reconciliation. A compensating write can also fail or be interrupted, so this
+API cannot guarantee that a failed grant remains absent after reboot. Do not
+treat a storage error as a durable cancellation or rely on reboot to resolve it.
+
+Writes replace one complete blob through the backend; the NVS adapter reports
+success only after `nvs_commit`. Backend integrity and power-loss behavior remain
+backend responsibilities. This API does **not** guarantee durable revocation or
+durable absence of a failed grant if power fails before commit finishes or a
+write reports failure. Hardware power-cut validation is not provided.
+Access must be serialized externally (one Controller
+owner); concurrent writers or service instances are not supported. Registry size
+is limited by the 16-bit count/identity lengths and actual backend capacity;
+exhaustion returns a storage error. This is a minimal Machine Unit approval
+registry, not the complete Device Registry, discovery or provisioning system.

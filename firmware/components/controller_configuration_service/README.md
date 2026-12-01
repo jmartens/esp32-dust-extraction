@@ -18,26 +18,37 @@ No thresholds or debounce values are supplied implicitly.
 `approve_machine_unit` explicitly registers the full identity for profile
 loading and application. Unapproved identities return `not_approved` without
 accessing storage or applying calibration; saving a profile alone does not
-approve a Unit. Approval is in memory only and is lost when the service is
-recreated: a trusted Controller must reapprove Units, and durable registration
-and authorization are still required for production. Revocation blocks future
-loads and startup, but does not stop or disable a producer already constructed.
-The owner must serialize service access and manage producer lifecycle.
+approve a Unit. The one-argument constructor retains in-memory-only approvals.
+The two-argument constructor accepts `IMachineUnitApprovalStorage` and requires
+`restore_machine_unit_approvals` before approvals, revocations or profile loads.
+A missing registry restores as empty; other restore failures block these
+operations. `MachineUnitApprovalStorage` stores a separate, versioned complete
+registry through the blob adapter, never inferring approvals from profiles.
 
-The existing profile blob interface cannot safely restore durable approvals: it
-does not enumerate registrations or guarantee the outcome of a failed commit.
-In particular, an unsuccessful durable revocation could leave an older
-approval effective after restart. A durable approval contract must address
-revocation failures and power loss and supply a trusted identity source.
+With approval storage, successful approval and revocation writes survive
+service recreation. Failed approval writes do not grant new runtime approval, but
+may already be persisted and appear after restart. Callers must reconcile
+intent by retrying approval or explicitly revoking it. Revocation
+blocks future loads locally even on a write failure, but a failed durable
+revocation may restore an older approval after restart; callers must handle
+`storage_error`. Revocation does not stop or disable a producer already
+constructed. The owner must serialize service access and manage producer
+lifecycle; the unwired `machine_unit_lifecycle` component provides an
+injectable owner without selecting active-demand revocation policy.
+Power-loss robustness, authenticated device pairing and trusted
+Controller authorization are still required for production.
 
 The caller can load a validated profile and pass its threshold and calibration
 to a per-Unit producer. `machine_demand_startup::create_for_unit` performs this
-composition with explicit error statuses and checks this in-memory approval;
+composition with explicit error statuses and checks Unit approval;
 it does not verify provisioning or
 schedule sampling. `apply_machine_unit_profile` only applies calibration; it
 does not configure an evaluator. The demand source and sensing abstractions do
 not own persistence. NVS-backed storage exists, but production Controller
-startup and Unit provisioning are not implemented.
+startup and Unit provisioning are not implemented. The separate
+[on-device approval persistence test](../../approval_test/README.md) provides
+a serial workflow for a synthetic fixture in a dedicated NVS test partition;
+it neither pairs real devices nor controls equipment.
 
 The service is hardware-independent. A platform storage implementation owns
 the durable medium; tests use an in-memory fake implementing the same storage

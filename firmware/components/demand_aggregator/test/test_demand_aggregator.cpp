@@ -78,6 +78,19 @@ TEST_CASE("a unit can restart after stopping", "[demand_aggregator]") {
   TEST_ASSERT_TRUE(aggregator.has_demand());
 }
 
+TEST_CASE("administrative removal isolates full device and unit identity",
+          "[demand_aggregator]") {
+  DemandAggregator aggregator;
+  TEST_ASSERT_TRUE(aggregator.start("device-a", "saw"));
+  TEST_ASSERT_TRUE(aggregator.start("device-b", "saw"));
+  TEST_ASSERT_TRUE(aggregator.start("device-a", "router"));
+  TEST_ASSERT_TRUE(aggregator.remove("device-a", "saw"));
+  TEST_ASSERT_FALSE(aggregator.remove("device-a", "saw"));
+  TEST_ASSERT_TRUE(aggregator.is_active("device-b", "saw"));
+  TEST_ASSERT_TRUE(aggregator.is_active("device-a", "router"));
+  TEST_ASSERT_EQUAL_size_t(2, aggregator.active_count());
+}
+
 TEST_CASE("concurrent starts and stops never lose active demand",
           "[demand_aggregator]") {
   constexpr int unit_count = 16;

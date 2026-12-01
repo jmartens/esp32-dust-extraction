@@ -43,6 +43,7 @@ using open_extraction::machine_demand_threshold::DemandTransition;
 using open_extraction::machine_demand_threshold::MonotonicClock;
 using open_extraction::machine_profile_storage::IProfileBlobStore;
 using open_extraction::machine_profile_storage::MachineProfileStorage;
+using open_extraction::machine_profile_storage::MachineUnitApprovalStorage;
 using open_extraction::machine_profile_storage::ProfileStorageResult;
 using open_extraction::machine_sensor_fault_service::ObservationResult;
 
@@ -217,8 +218,9 @@ TEST_CASE("startup requires approval and revocation only blocks future startup",
   TEST_ASSERT_TRUE(adc.read_calls > 0);
 }
 
-TEST_CASE("persisted Unit profiles configure calibrated independent producers",
-          "[machine_demand_profile_integration]") {
+TEST_CASE(
+    "persisted approvals and profiles start independent producers after reboot",
+    "[machine_demand_profile_integration]") {
   FakeProfileBlobs blobs;
   const auto saw_profile = profile({true, 2.0F}, 8.0F, 4.0F, 100ms);
   const auto drill_profile = profile({true, 1.5F}, 2.5F, 1.0F, 50ms);
@@ -230,15 +232,22 @@ TEST_CASE("persisted Unit profiles configure calibrated independent producers",
     TEST_ASSERT_EQUAL_INT(static_cast<int>(ProfileStorageResult::success),
                           static_cast<int>(initial_storage.save(
                               {kDeviceUid, "DRILL-02"}, drill_profile)));
+    MachineUnitApprovalStorage initial_approvals(blobs);
+    ControllerConfigurationService initial(initial_storage, initial_approvals);
+    TEST_ASSERT_TRUE(initial.restore_machine_unit_approvals() ==
+                     ConfigurationResult::success);
+    TEST_ASSERT_TRUE(initial.approve_machine_unit({kDeviceUid, "SAW-01"}) ==
+                     ConfigurationResult::success);
+    TEST_ASSERT_TRUE(initial.approve_machine_unit({kDeviceUid, "DRILL-02"}) ==
+                     ConfigurationResult::success);
   }
 
   MachineProfileStorage restored_storage(blobs);
-  ControllerConfigurationService configuration(restored_storage);
-  TEST_ASSERT_TRUE(configuration.approve_machine_unit({kDeviceUid, "SAW-01"}) ==
+  MachineUnitApprovalStorage restored_approvals(blobs);
+  ControllerConfigurationService configuration(restored_storage,
+                                               restored_approvals);
+  TEST_ASSERT_TRUE(configuration.restore_machine_unit_approvals() ==
                    ConfigurationResult::success);
-  TEST_ASSERT_TRUE(
-      configuration.approve_machine_unit({kDeviceUid, "DRILL-02"}) ==
-      ConfigurationResult::success);
   FakeAdcSampler saw_adc;
   FakeAdcSampler drill_adc;
   CurrentTransformer saw_sensor(saw_adc, {100.0, 10.0, 0.1, 2});
