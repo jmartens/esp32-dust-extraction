@@ -6,6 +6,7 @@ from pathlib import Path
 
 from package_esp32_release import (
     APPROVAL_TEST_PROJECT,
+    PAIRING_TEST_PROJECT,
     PROJECT_NAME,
     SENSOR_TEST_PROJECT,
     package_firmware,
@@ -14,7 +15,10 @@ from package_esp32_release import (
 
 class PackageFirmwareTest(unittest.TestCase):
     def test_packages_each_project_and_rejects_mismatches(self):
-        for project in (PROJECT_NAME, APPROVAL_TEST_PROJECT, SENSOR_TEST_PROJECT):
+        for project in (
+            PROJECT_NAME, APPROVAL_TEST_PROJECT, SENSOR_TEST_PROJECT,
+            PAIRING_TEST_PROJECT,
+        ):
             with self.subTest(project=project), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 build = root / "build"

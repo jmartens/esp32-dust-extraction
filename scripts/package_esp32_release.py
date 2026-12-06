@@ -14,6 +14,7 @@ from pathlib import Path
 PROJECT_NAME = "open_extraction"
 APPROVAL_TEST_PROJECT = "open_extraction_approval_test"
 SENSOR_TEST_PROJECT = "open_extraction_sensor_test"
+PAIRING_TEST_PROJECT = "open_extraction_pairing_test"
 SUPPORTED_TARGETS = ("esp32", "esp32c6")
 
 
@@ -105,6 +106,7 @@ def package_firmware(
         PROJECT_NAME: firmware_dir / "FLASHING.md",
         APPROVAL_TEST_PROJECT: firmware_dir / "approval_test" / "README.md",
         SENSOR_TEST_PROJECT: firmware_dir / "sensor_test" / "README.md",
+        PAIRING_TEST_PROJECT: firmware_dir / "pairing_test" / "README.md",
     }
     instructions = instruction_paths[project]
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -149,7 +151,8 @@ def main() -> None:
     parser.add_argument("--target", required=True, choices=SUPPORTED_TARGETS)
     parser.add_argument(
         "--project", default=PROJECT_NAME,
-        choices=(PROJECT_NAME, APPROVAL_TEST_PROJECT, SENSOR_TEST_PROJECT),
+        choices=(PROJECT_NAME, APPROVAL_TEST_PROJECT, SENSOR_TEST_PROJECT,
+                 PAIRING_TEST_PROJECT),
     )
     args = parser.parse_args()
     package_firmware(args.build_dir, args.output_dir, args.commit, args.target, args.project)
