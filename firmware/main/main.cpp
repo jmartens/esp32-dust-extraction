@@ -13,7 +13,6 @@
 
 #include "open_extraction/collector_api/collector_api.hpp"
 #include "open_extraction/collector_automation/collector_automation.hpp"
-#include "open_extraction/collector_commands/reset_collector.hpp"
 #include "open_extraction/collector_commands/start_collector.hpp"
 #include "open_extraction/collector_commands/stop_collector.hpp"
 #include "open_extraction/collector_service/collector_service.hpp"
@@ -80,10 +79,6 @@ extern "C" void app_main(void) {
             collector_commands::StopCollector::kCommandType) {
           return unit.stop();
         }
-        if (command.command_type() ==
-            collector_commands::ResetCollector::kCommandType) {
-          return unit.reset();
-        }
         return false;
       });
   if (!registered) {
@@ -105,13 +100,9 @@ extern "C" void app_main(void) {
       [](void *context) {
         auto &control =
             *static_cast<collector_automation::CollectorAutomation *>(context);
-        bool failure_reported = false;
         for (;;) {
-          if (control.process()) {
-            failure_reported = false;
-          } else if (!failure_reported) {
+          if (!control.process()) {
             ESP_LOGE(kTag, "collector automation command failed");
-            failure_reported = true;
           }
           vTaskDelay(kAutomationPeriod > 0 ? kAutomationPeriod : 1);
         }

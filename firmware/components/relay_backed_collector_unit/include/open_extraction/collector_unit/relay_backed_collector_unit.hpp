@@ -15,7 +15,6 @@ public:
 
   bool start() override;
   bool stop() override;
-  bool reset() override;
 
   [[nodiscard]] CollectorState state() const override;
   [[nodiscard]] CollectorDiagnostics diagnostics() const override;

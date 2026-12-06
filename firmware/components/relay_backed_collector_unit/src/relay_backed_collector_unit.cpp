@@ -38,17 +38,6 @@ bool RelayBackedCollectorUnit::stop() {
   return true;
 }
 
-bool RelayBackedCollectorUnit::reset() {
-  if (state() == CollectorState::running) {
-    return stop();
-  }
-  if (state() == CollectorState::faulted) {
-    relay_.off();
-    return state_machine_.recover();
-  }
-  return state() == CollectorState::stopped;
-}
-
 CollectorState RelayBackedCollectorUnit::state() const {
   return state_machine_.state();
 }

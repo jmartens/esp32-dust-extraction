@@ -36,7 +36,6 @@ public:
 
   virtual bool start() = 0;
   virtual bool stop() = 0;
-  virtual bool reset() = 0;
 
   [[nodiscard]] virtual CollectorState state() const = 0;
   [[nodiscard]] virtual CollectorDiagnostics diagnostics() const = 0;

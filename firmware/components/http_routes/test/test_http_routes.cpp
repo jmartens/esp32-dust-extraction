@@ -44,7 +44,6 @@ public:
     ++stops;
     return accept;
   }
-  bool request_reset() override { return accept; }
   bool request_mode(CollectorMode mode) override {
     ++mode_requests;
     if (accept) {
