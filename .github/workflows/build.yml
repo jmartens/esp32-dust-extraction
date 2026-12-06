@@ -62,6 +62,21 @@ jobs:
           path: firmware
           extra_docker_args: -e IDF_CCACHE_ENABLE=1 -e CCACHE_DIR=/ccache -v ${{ github.workspace }}/.ccache:/ccache
 
+      - name: Package firmware for flashing
+        run: |
+          python3 scripts/package_esp32_release.py \
+            --build-dir firmware/build \
+            --output-dir dist/esp32-firmware \
+            --commit "$GITHUB_SHA"
+
+      - name: Upload flashable ESP32 firmware
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: esp32-firmware-${{ github.sha }}
+          path: dist/esp32-firmware/
+          if-no-files-found: error
+          retention-days: 30
+
   host-tests:
     name: Run host unit tests
     needs: detect

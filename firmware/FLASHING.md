@@ -2,6 +2,8 @@
 
 The GitHub Release provides the current `open_extraction` ESP-IDF application build for the ESP32 target as individual assets. Download all `.bin` images, `flash_args`, and `manifest.json` into one directory. The images include the application, bootloader, partition table, and any additional images required by the build. This is the firmware currently buildable in the repository; it does not imply that the intended future controller and satellite roles or production hardware are complete.
 
+For development builds, download and extract the `esp32-firmware-<commit>` artifact from a successful Firmware build workflow run. Artifacts expire after 30 days. Pull request artifacts are built from the GitHub-generated merge commit, identified in `manifest.json`.
+
 1. Connect the ESP32 board to your computer with a USB data cable.
 2. Install Python 3 and esptool if needed:
 
