@@ -1,0 +1,14 @@
+menu "Open Extraction pairing bench test"
+
+    choice BENCH_PAIRING_ROLE
+        prompt "Bench device role"
+        default BENCH_PAIRING_CONTROLLER
+
+        config BENCH_PAIRING_CONTROLLER
+            bool "Controller with acceptance UI"
+
+        config BENCH_PAIRING_SENSOR
+            bool "Simulated sensor"
+    endchoice
+
+endmenu
