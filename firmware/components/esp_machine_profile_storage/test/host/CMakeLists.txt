@@ -6,6 +6,12 @@ if(NOT DEFINED ENV{IDF_PATH})
 endif()
 
 set(COMPONENTS_DIR "${CMAKE_CURRENT_LIST_DIR}/../../..")
+set(CONFIG_SERVICE_DIR
+    "${COMPONENTS_DIR}/controller_configuration_service"
+)
+set(DEMAND_THRESHOLD_DIR
+    "${COMPONENTS_DIR}/machine_demand_threshold"
+)
 set(IDF_COMPONENTS "$ENV{IDF_PATH}/components")
 add_executable(esp_machine_profile_storage_tests
     runner.cpp
@@ -13,8 +19,8 @@ add_executable(esp_machine_profile_storage_tests
     ../../src/esp_machine_profile_storage.cpp
     "${COMPONENTS_DIR}/../approval_test/main/main.cpp"
     "${COMPONENTS_DIR}/machine_profile_storage/src/machine_profile_storage.cpp"
-    "${COMPONENTS_DIR}/controller_configuration_service/src/controller_configuration_service.cpp"
-    "${COMPONENTS_DIR}/machine_demand_threshold/src/demand_threshold_evaluator.cpp"
+    "${CONFIG_SERVICE_DIR}/src/controller_configuration_service.cpp"
+    "${DEMAND_THRESHOLD_DIR}/src/demand_threshold_evaluator.cpp"
     "${COMPONENTS_DIR}/event/src/event.cpp"
     "${IDF_COMPONENTS}/unity/unity/src/unity.c"
 )
