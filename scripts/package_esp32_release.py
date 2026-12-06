@@ -12,12 +12,8 @@ from pathlib import Path
 
 
 PROJECT_NAME = "open_extraction"
+APPROVAL_TEST_PROJECT = "open_extraction_approval_test"
 SUPPORTED_TARGETS = ("esp32", "esp32c6")
-REQUIRED_IMAGES = (
-    Path("bootloader/bootloader.bin"),
-    Path("partition_table/partition-table.bin"),
-    Path(f"{PROJECT_NAME}.bin"),
-)
 
 
 def parse_flash_images(flash_args: str) -> list[tuple[str, Path]]:
@@ -52,7 +48,10 @@ def rewrite_flash_args(flash_args: str, image_names: dict[Path, str]) -> str:
     return "\n".join(rewritten_lines) + "\n"
 
 
-def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str) -> None:
+def package_firmware(
+    build_dir: Path, output_dir: Path, commit: str, target: str,
+    project: str = PROJECT_NAME,
+) -> None:
     """Validate ESP-IDF output and prepare individual flashable release assets."""
     if target not in SUPPORTED_TARGETS:
         raise ValueError(f"Unsupported firmware target: {target}")
@@ -63,6 +62,10 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str
         raise ValueError(
             f"Build target {description.get('target')!r} does not match requested target {target!r}"
         )
+    if description.get("project_name") != project:
+        raise ValueError(
+            f"Build project {description.get('project_name')!r} does not match requested project {project!r}"
+        )
     flash_args_path = build_dir / "flash_args"
     if not flash_args_path.is_file():
         raise FileNotFoundError(f"ESP-IDF flash arguments not found: {flash_args_path}")
@@ -72,7 +75,12 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str
     if not flash_images:
         raise ValueError("ESP-IDF flash_args does not reference any binary images")
 
-    for image in REQUIRED_IMAGES:
+    required_images = (
+        Path("bootloader/bootloader.bin"),
+        Path("partition_table/partition-table.bin"),
+        Path(f"{project}.bin"),
+    )
+    for image in required_images:
         if image not in {image_path for _, image_path in flash_images}:
             raise ValueError(f"Required firmware image is missing from flash_args: {image}")
 
@@ -91,7 +99,12 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str
         packaged_images[relative_path] = source
         image_names[relative_path] = destination_name
 
-    instructions = Path(__file__).resolve().parents[1] / "firmware" / "FLASHING.md"
+    firmware_dir = Path(__file__).resolve().parents[1] / "firmware"
+    instructions = (
+        firmware_dir / "approval_test" / "README.md"
+        if project == APPROVAL_TEST_PROJECT
+        else firmware_dir / "FLASHING.md"
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_images = []
     flash_addresses = {image: address for address, image in flash_images}
@@ -115,7 +128,7 @@ def package_firmware(build_dir: Path, output_dir: Path, commit: str, target: str
         instructions.read_text(encoding="utf-8"), encoding="utf-8"
     )
     manifest = {
-        "project": PROJECT_NAME,
+        "project": project,
         "target": target,
         "source_commit": commit,
         "images": manifest_images,
@@ -132,8 +145,11 @@ def main() -> None:
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--target", required=True, choices=SUPPORTED_TARGETS)
+    parser.add_argument(
+        "--project", default=PROJECT_NAME, choices=(PROJECT_NAME, APPROVAL_TEST_PROJECT)
+    )
     args = parser.parse_args()
-    package_firmware(args.build_dir, args.output_dir, args.commit, args.target)
+    package_firmware(args.build_dir, args.output_dir, args.commit, args.target, args.project)
 
 
 if __name__ == "__main__":

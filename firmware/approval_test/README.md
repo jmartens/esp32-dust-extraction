@@ -29,6 +29,20 @@ unless that flash region is erased or overwritten.
 
 ## Build and flash
 
+The Firmware build workflow publishes an `approval-test-<target>-<commit>`
+artifact for ESP32 and ESP32-C6. Download and extract the artifact for your
+board, then run from the extracted directory:
+
+```sh
+python -m pip install esptool
+python -m esptool --chip TARGET -p PORT -b 460800 --before default-reset --after hard-reset write-flash '@TARGET-flash_args'
+```
+
+Replace `TARGET` with `esp32` or `esp32c6` and `PORT` with the serial port.
+The artifact's manifest records the source commit and image checksums.
+CI uses the default console configuration; the ESP32-C6 build uses UART, not
+native USB Serial/JTAG. Open a serial monitor at 115200 baud after flashing.
+
 With a local ESP-IDF environment, from the repository root in PowerShell:
 
 ```powershell
