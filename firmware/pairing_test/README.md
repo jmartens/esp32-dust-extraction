@@ -5,8 +5,7 @@ pairing. Discovery and acceptance can be spoofed; the controller AP is open.
 Do not connect either board to equipment, relays, sensors or a shop network.
 No collector automation or real sensor readings are implemented.
 
-The dependent CI artifact change publishes separate
-`pairing-bench-controller-<target>-<commit>` and
+Download separate `pairing-bench-controller-<target>-<commit>` and
 `pairing-bench-sensor-<target>-<commit>` artifacts from the same successful
 Firmware build run. Choose `esp32` or `esp32c6` to match each board. Flashing
 replaces the board's application and partition table; back up needed data.
