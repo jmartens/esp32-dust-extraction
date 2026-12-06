@@ -37,10 +37,14 @@ jobs:
           fi
 
   build:
-    name: Build ESP-IDF firmware
+    name: Build ESP-IDF firmware (${{ matrix.target }})
     needs: detect
     if: needs.detect.outputs.has_build == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [esp32, esp32c6]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -49,16 +53,16 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
-          key: ${{ runner.os }}-esp32-${{ hashFiles('firmware/**/CMakeLists.txt', 'firmware/**/idf_component.yml', 'firmware/sdkconfig*') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('firmware/**/CMakeLists.txt', 'firmware/**/idf_component.yml', 'firmware/sdkconfig*') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ${{ runner.os }}-esp32-${{ hashFiles('firmware/**/CMakeLists.txt', 'firmware/**/idf_component.yml', 'firmware/sdkconfig*') }}-
-            ${{ runner.os }}-esp32-
+            ${{ runner.os }}-${{ matrix.target }}-${{ hashFiles('firmware/**/CMakeLists.txt', 'firmware/**/idf_component.yml', 'firmware/sdkconfig*') }}-
+            ${{ runner.os }}-${{ matrix.target }}-
 
       - name: Build firmware
         uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
         with:
-          esp_idf_version: v6.1
-          target: esp32
+          esp_idf_version: v6.1.1
+          target: ${{ matrix.target }}
           path: firmware
           extra_docker_args: -e IDF_CCACHE_ENABLE=1 -e CCACHE_DIR=/ccache -v ${{ github.workspace }}/.ccache:/ccache
 
@@ -86,7 +90,7 @@ jobs:
       - name: Run ESP-IDF unit tests on Linux
         uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
         with:
-          esp_idf_version: v6.1
+          esp_idf_version: v6.1.1
           target: linux
           path: firmware/test
           command: bash ./run_coverage.sh

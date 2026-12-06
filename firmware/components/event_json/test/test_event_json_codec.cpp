@@ -7,6 +7,8 @@
 #include "open_extraction/event/event.hpp"
 #include "open_extraction/event_json/event_json_codec.hpp"
 #include "open_extraction/machine_demand_events/machine_demand_stopped.hpp"
+#include "open_extraction/machine_demand_events/machine_sensor_fault.hpp"
+#include "open_extraction/machine_demand_events/machine_sensor_recovered.hpp"
 
 namespace {
 
@@ -83,4 +85,35 @@ TEST_CASE("the event JSON codec serializes the originating unit identifier",
       "\"originating_device\":\"MACHINE-58BF25A77109\","
       "\"unit_id\":\"saw-1\"}",
       serialized->c_str());
+}
+
+TEST_CASE("sensor fault and recovery JSON retain device and unit identity",
+          "[event_json]") {
+  const auto id =
+      EventId::from_string("ea290ba8-5255-4c7f-9fc6-9a1b94d5a742").value();
+  const auto timestamp =
+      Timestamp(std::chrono::milliseconds(1'726'258'400'123));
+  const auto device = DeviceUid::from_string("MACHINE-58BF25A77109").value();
+  const open_extraction::machine_demand_events::MachineSensorFault fault(
+      id, timestamp, device, "saw-1");
+  const open_extraction::machine_demand_events::MachineSensorRecovered
+      recovered(id, timestamp, device, "saw-1");
+  const auto fault_json = EventJsonCodec::serialize(fault);
+  const auto recovered_json = EventJsonCodec::serialize(recovered);
+  TEST_ASSERT_TRUE(fault_json.has_value());
+  TEST_ASSERT_TRUE(recovered_json.has_value());
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"event_id\":\"ea290ba8-5255-4c7f-9fc6-9a1b94d5a742\","
+      "\"event_type\":\"machine_sensor.fault\","
+      "\"occurred_at_unix_ms\":1726258400123,"
+      "\"originating_device\":\"MACHINE-58BF25A77109\","
+      "\"unit_id\":\"saw-1\",\"reason\":\"sensor_reading_unavailable\"}",
+      fault_json->c_str());
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"event_id\":\"ea290ba8-5255-4c7f-9fc6-9a1b94d5a742\","
+      "\"event_type\":\"machine_sensor.recovered\","
+      "\"occurred_at_unix_ms\":1726258400123,"
+      "\"originating_device\":\"MACHINE-58BF25A77109\","
+      "\"unit_id\":\"saw-1\"}",
+      recovered_json->c_str());
 }

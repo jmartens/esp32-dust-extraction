@@ -31,16 +31,31 @@ jobs:
       - name: Build ESP32 firmware
         uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
         with:
-          esp_idf_version: v6.1
+          esp_idf_version: v6.1.1
           target: esp32
           path: firmware
+          command: idf.py -B build-esp32 -D SDKCONFIG="$PWD/sdkconfig.esp32" build
+
+      - name: Build ESP32-C6 firmware
+        uses: espressif/esp-idf-ci-action@9d38657f3d789ca759b2b37aaf5ceffbc42c4f0d # v1
+        with:
+          esp_idf_version: v6.1.1
+          target: esp32c6
+          path: firmware
+          command: idf.py -B build-esp32c6 -D SDKCONFIG="$PWD/sdkconfig.esp32c6" build
 
       - name: Package flashable firmware
         run: |
           python3 scripts/package_esp32_release.py \
-            --build-dir firmware/build \
+            --build-dir firmware/build-esp32 \
             --output-dir dist/esp32-firmware \
-            --commit "$GITHUB_SHA"
+            --commit "$GITHUB_SHA" \
+            --target esp32
+          python3 scripts/package_esp32_release.py \
+            --build-dir firmware/build-esp32c6 \
+            --output-dir dist/esp32c6-firmware \
+            --commit "$GITHUB_SHA" \
+            --target esp32c6
 
       - name: Run semantic-release
         env:

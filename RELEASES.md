@@ -3,12 +3,12 @@ Release automation (semantic-release)
 What this adds
 - .releaserc.json: semantic-release configuration to analyze Conventional Commits, generate release notes, update CHANGELOG.md, tag releases, and create GitHub Releases.
 - .github/workflows/release.yml: GitHub Actions workflow triggered by pushes to main, hotfix/*, release/*, and manual dispatch. The release job runs only on main, hotfix/*, and release/*.
-- The release job builds the current ESP-IDF v6.1 `esp32` firmware before running semantic-release and attaches its individual `.bin` images and flashing metadata to each GitHub Release. A build or packaging failure stops the job before a release can be published. GitHub's automatically generated source archives remain available.
+- The release job builds the current ESP-IDF v6.1 `esp32` and `esp32c6` firmware with separate build directories and sdkconfig files before running semantic-release and attaches their individual `.bin` images and flashing metadata to each GitHub Release. Packaging verifies the target reported by ESP-IDF. A build or packaging failure stops the job before a release can be published. GitHub's automatically generated source archives remain available.
 
 Firmware assets
-- Release assets include the current `open_extraction` ESP32 application build, its bootloader and partition table (and any other binary images referenced by the generated flash arguments), plus `flash_args`, a manifest with the source commit and image checksums, and flashing instructions. Download all assets into the same directory before flashing; the generated arguments use the downloaded filenames.
+- Each target has separately downloadable assets prefixed `esp32-` or `esp32c6-`: the current `open_extraction` application, bootloader and partition table (and any other binary images referenced by the generated flash arguments), plus target-specific flash arguments, a manifest with the source commit and image checksums, and flashing instructions. Download the chosen target's assets into the same directory before flashing; the generated arguments use the downloaded filenames.
 - These assets represent the firmware currently implemented and buildable in this repository. They are not a claim that production hardware, all planned features, or the intended future controller/satellite device roles are complete.
-- Connect an ESP32 over USB/serial, then follow [firmware/FLASHING.md](firmware/FLASHING.md). It describes installing `esptool` and flashing the included images using their generated addresses.
+- Connect an ESP32 or ESP32-C6 over USB/serial, then follow [firmware/FLASHING.md](firmware/FLASHING.md). It describes installing `esptool` and flashing the included images using their generated addresses.
 
 Enabling the automation
 1. By default the workflow uses the repository's GITHUB_TOKEN. For commit and tag pushes created by semantic-release, the workflow needs write access to repository contents.

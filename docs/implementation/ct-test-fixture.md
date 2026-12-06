@@ -84,7 +84,7 @@ Part values are indicative and MUST be confirmed against the CT datasheet.
 | Bias resistors 2 x 10 kOhm and 10 uF capacitor | 1 set | Mid-rail bias |
 | RC low-pass filter (1 kOhm, 100 nF) | 1 | ADC anti-alias |
 | TVS or Schottky clamp diodes | 2 | ADC protection |
-| ESP32 dev board | 1 | ADC1 channel, e.g. GPIO34 |
+| ESP32 dev board | 1 | ADC1 channel; GPIO34 is an original ESP32 example, not an ESP32-C6 mapping |
 | Isolated low-voltage AC source | 1 | Method A |
 | Rheostat or resistor set | 1 | Sets current levels |
 | Reference true-RMS multimeter or clamp meter | 1 | Calibrated reference |
@@ -125,6 +125,10 @@ Equivalent primary current for Method A is `I_loop * N`.
 6. Return to L0 and confirm the noise floor is unchanged.
 7. Record all values in the results table. Do not discard outliers; note
    them.
+8. For issue #23, also capture the calibrated Unit RMS current and the
+   corresponding actual reference RMS current for each measurement, using
+   the evidence template below. Repeat for the CT ratios under validation
+   and record calibration and reboot evidence for each.
 
 ## Acceptance Criteria Mapping
 
@@ -165,3 +169,67 @@ Measurements:
 
 Derived values (from the data above): scale (A per count), offset, noise
 floor, linearity error, repeatability. All _pending_.
+
+### RMS accuracy evidence (issue #23)
+
+**Pending hardware validation.** Copy these tables for each CT ratio and
+record actual observations; do not treat target levels as measured values.
+Record each capture separately, including ascending and descending sweeps,
+and retain outliers with notes. For Method A, use the reference loop RMS
+reading multiplied by the recorded number of turns as the equivalent primary
+reference current; compare it with the Unit's calibrated RMS output in the
+same units.
+
+| Run context | Evidence |
+| --- | --- |
+| Date, operator, location / environment, temperature | _pending_ |
+| Firmware commit, Unit / ESP32 identification | _pending_ |
+| CT model and ratio, burden, supply voltage | _pending_ |
+| Injection method, waveform, frequency, number of turns | _pending_ |
+| Reference instrument, calibration identification / date and uncertainty | _pending_ |
+| Sampling rate and configured window | _pending_ |
+| Other relevant conditions or deviations | _pending_ |
+
+| Calibration and reboot evidence | Observation / evidence reference |
+| --- | --- |
+| CT ratio and Unit calibration factor applied; configuration source | _pending_ |
+| Calibration method, reference and date | _pending_ |
+| Pre-reboot configuration and measurement evidence | _pending_ |
+| Reboot performed and post-reboot configuration evidence | _pending_ |
+| Post-reboot measurement evidence and comparison | _pending_ |
+
+For each nonzero reference current, calculate percent error as
+`100 * abs(Unit calibrated RMS A - reference RMS A) / reference RMS A`.
+The denominator is the actual equivalent primary reference RMS current, not
+the target. Record the result and a pass/fail decision against issue #23's
+existing 5% criterion only after the open interpretation questions below are
+resolved; otherwise mark the decision **pending**.
+
+| Level | Sweep / capture | Actual reference RMS (A) | Unit calibrated RMS (A) | Error (%) | Pass / fail / pending | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | |
+
+At L0, with the primary off, do **not** calculate percent error or divide by
+the zero reference. Record the observed zero-current noise separately,
+including the captures and their duration or window, the observed calibrated
+RMS amperes and any relevant raw ADC counts or spread. Include both the
+initial and final L0 observations; do not assign a noise pass/fail threshold
+unless one is established by the responsible humans.
+
+| L0 observation / capture | Duration or window | Unit calibrated RMS (A) | Raw ADC counts / spread | Notes |
+| --- | --- | --- | --- | --- |
+| _pending_ | _pending_ | _pending_ | _pending_ | |
+
+Overall ratio result: _pending_ (pass / fail only after the criterion and
+evaluation method are resolved); evidence reference: _pending_.
+
+**Human decisions needed before judging acceptance:**
+
+- Issue #23 states “Accuracy within ?5% against the validation fixture.”
+  Confirm the intended meaning of `?5%`, including the boundary and how
+  reference uncertainty is considered.
+- Confirm which nonzero levels and CT ratios constitute the acceptance
+  range, how repeated captures and sweeps are judged, and how calibration
+  and post-reboot evidence affect the overall result.
+- Define how zero-current noise is evaluated, if an acceptance decision is
+  required; a percentage error at zero is undefined.

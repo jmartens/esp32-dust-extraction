@@ -3,10 +3,24 @@
 #include <cstdint>
 
 #include "esp_check.h"
+#include "esp_log.h"
+#include "esp_system.h"
+#include "sdkconfig.h"
 
 namespace open_extraction::esp_relay_driver {
 
 EspRelayDriver::EspRelayDriver(const EspRelayConfig config) : config_(config) {
+#if defined(CONFIG_IDF_TARGET_ESP32C6) && CONFIG_IDF_TARGET_ESP32C6
+  if (config_.gpio_pin >= 24 && config_.gpio_pin <= 30) {
+    ESP_LOGE("esp_relay_driver",
+             "Relay GPIO %d is reserved for ESP32-C6 SPI flash (GPIO24-30); "
+             "configure a board-verified relay GPIO before starting firmware",
+             static_cast<int>(config_.gpio_pin));
+    esp_system_abort(
+        "Relay GPIO conflicts with ESP32-C6 SPI flash (GPIO24-30)");
+  }
+#endif
+
   const bool off_level = config_.polarity == RelayPolarity::active_low;
   ESP_ERROR_CHECK(gpio_set_level(config_.gpio_pin, off_level ? 1 : 0));
 
