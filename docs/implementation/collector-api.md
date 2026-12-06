@@ -40,9 +40,9 @@ aggregates demand by Device UID and Unit Identifier, and the firmware processes
 the service timers approximately every 50 ms.
 
 Automatic control based on machine demand is the scope of issue #33. The
-timing behavior covered by #30 and #31 is only part of that work. The bridge
-work in PR #167 is preparatory: machine-demand events are not yet connected
-to `CollectorAutomation`. Once the started/stopped event
+timer-focused PR #154 implements #30 and #31 and explicitly does not complete
+issue #33. The bridge work in PR #167 is preparatory: machine-demand events
+are not yet connected to `CollectorAutomation`. Once the started/stopped event
 types and producer from #28 and #29 are available on the collector integration
 branch, the remaining #33 integration is to subscribe to both event types,
 forward each event's Device UID and Unit Identifier to `demand_started()` or
