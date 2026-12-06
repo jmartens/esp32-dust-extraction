@@ -13,6 +13,7 @@ from pathlib import Path
 
 PROJECT_NAME = "open_extraction"
 APPROVAL_TEST_PROJECT = "open_extraction_approval_test"
+SENSOR_TEST_PROJECT = "open_extraction_sensor_test"
 SUPPORTED_TARGETS = ("esp32", "esp32c6")
 
 
@@ -100,11 +101,12 @@ def package_firmware(
         image_names[relative_path] = destination_name
 
     firmware_dir = Path(__file__).resolve().parents[1] / "firmware"
-    instructions = (
-        firmware_dir / "approval_test" / "README.md"
-        if project == APPROVAL_TEST_PROJECT
-        else firmware_dir / "FLASHING.md"
-    )
+    instruction_paths = {
+        PROJECT_NAME: firmware_dir / "FLASHING.md",
+        APPROVAL_TEST_PROJECT: firmware_dir / "approval_test" / "README.md",
+        SENSOR_TEST_PROJECT: firmware_dir / "sensor_test" / "README.md",
+    }
+    instructions = instruction_paths[project]
     output_dir.mkdir(parents=True, exist_ok=True)
     manifest_images = []
     flash_addresses = {image: address for address, image in flash_images}
@@ -146,7 +148,8 @@ def main() -> None:
     parser.add_argument("--commit", required=True)
     parser.add_argument("--target", required=True, choices=SUPPORTED_TARGETS)
     parser.add_argument(
-        "--project", default=PROJECT_NAME, choices=(PROJECT_NAME, APPROVAL_TEST_PROJECT)
+        "--project", default=PROJECT_NAME,
+        choices=(PROJECT_NAME, APPROVAL_TEST_PROJECT, SENSOR_TEST_PROJECT),
     )
     args = parser.parse_args()
     package_firmware(args.build_dir, args.output_dir, args.commit, args.target, args.project)
